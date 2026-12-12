@@ -17,7 +17,6 @@ DEPENDENCIES
   asciidoctor
   concurrent-ruby
   slim
-  tilt
 
 CHECKSUMS
   asciidoctor (2.0.26) sha256=16e3accf1fc206bbd6335848649d7fd65f31d2daa60d85af13d47a8ee4b071c1

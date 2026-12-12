@@ -86,6 +86,11 @@ help:
 	@echo 'make rebuild		clean + build, after deleting or renaming a post'
 	@echo 'make clean		cleans'
 
+.PHONY: setup
+setup:
+	bundle config set --local path vendor/bundle
+	bundle install
+
 .PHONY: build
 build: $(INDEX) $(PAGES) $(POSTS) $(RAW) $(COPIED) $(JSON) $(SITE)/resume/index.html
 
