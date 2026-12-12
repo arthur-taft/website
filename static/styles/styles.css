@@ -846,3 +846,10 @@ html {
 #title-div {
     flex-wrap: nowrap;
 }
+
+/* the article used to size itself to its widest child, so a long code line
+   could stretch it past the column; stretch makes it exactly the column
+   width and wide content scrolls inside its own box instead */
+#container #article-content {
+    align-self: stretch;
+}
