@@ -3,6 +3,8 @@
 :summary: Putting this semester's labs and homework on the blog, what I left out of them, and reorganizing the blog page so it doesn't turn into a wall of posts
 :tags: meta, web
 
+NOTE: *Update, 2026-12-12:* the class writeups have moved to their own site, link:https://writeups.arthurtaft.net/[writeups.arthurtaft.net]. Each class now has one overview post here on the blog that links to its writeups over there, and the old links redirect to the new ones. The series cards and previous/next links described below went with them, and the tags and search work on both sites.
+
 At the end of the link:/blog/post/asciidoc-update/[AsciiDoc update] I said I'd start writing up the labs I do for school. Well, I did. The blog went from three posts to almost thirty this semester, and once all of them were up, the blog page turned into one very long scroll of cards. This post covers what got added, what I kept out of it, and what I changed so the blog is actually usable now.
 
 == What got added
@@ -52,7 +54,7 @@ On the blog page, every series is one collapsible card with a post count and the
 
 The `:tags:` line is a comma-separated list, and the blog page turns every tag into a chip at the top, with the most used ones first. Clicking a chip filters down to the posts with that tag, and clicking it again clears it. There's also a search box that matches against titles, summaries, series names, and tags as you type.
 
-While a filter is on, any series card with a match opens and shows only the matching posts, and series with nothing left disappear. The filter also goes into the URL, so something like link:/blog/?tag=dns[`/blog/?tag=dns`] is a link straight to every DNS post. It's all done in the browser with `posts.json`, so there's still no backend.
+While a filter is on, any series card with a match opens and shows only the matching posts, and series with nothing left disappear. The filter also goes into the URL, so something like link:https://writeups.arthurtaft.net/?tag=dns[`/?tag=dns`] is a link straight to every DNS post. It's all done in the browser with `posts.json`, so there's still no backend.
 
 === Previous and next links
 

@@ -1,0 +1,116 @@
+= Sysadmin 1 Lab 5: Managing DNS
+:date: 2026-10-11
+:summary: Working with A, CNAME, and PTR records, reverse zones, dynamic DNS, and DNS traffic on Windows Server 2025
+:series: Sysadmin 1
+:tags: windows, dns, networking
+
+DNS got installed back in link:/post/sysadmin-1-lab-3-active-directory/[Lab 3] when `RTS-DC1` was promoted to a domain controller, but until now I hadn't really looked at it. Lab 5 is a tour of the DNS server: the zone AD created, the common record types, reverse lookups, dynamic registration, the client cache, and what a query actually looks like on the wire.
+
+Like the AD lab, I mostly worked from PowerShell, using the `DnsServer` module on the server and `nslookup` on the client.
+
+== The existing zone
+
+The `rtsnetworking.local` zone was already there. `Get-DnsServerZone` shows it's a primary zone that's AD-integrated (`IsDsIntegrated: True`), which means it's stored in Active Directory instead of a zone file, and it replicates with AD.
+
+.the rtsnetworking.local zone
+image::/post/media/sysadmin-1-lab-5-managing-dns/zone-list.png[the rtsnetworking.local zone]
+
+Listing its records shows how much AD depends on DNS. Next to the SOA, NS, and the A record for `rts-dc1`, there's a whole stack of SRV records like `_ldap._tcp` and `_kerberos._tcp`. Those are how domain members find a domain controller, which is exactly why the client in Lab 3 had to use the DC for DNS before it could join the domain.
+
+.existing records in the zone
+image::/post/media/sysadmin-1-lab-5-managing-dns/zone-records.png[existing records in the zone]
+
+== A and CNAME records
+
+First, a Host (A) record, `labserver`, pointing at `192.168.1.250`:
+
+.labserver a record
+image::/post/media/sysadmin-1-lab-5-managing-dns/labserver-record.png[labserver a record]
+
+.looking up labserver from the client
+image::/post/media/sysadmin-1-lab-5-managing-dns/labserver-lookup.png[looking up labserver from the client]
+
+Notice the `Server: UnKnown` line. `nslookup` tries to reverse-resolve the DNS server's own IP so it can show you its name. There's no reverse zone yet, so it can't, but the lookup itself still works fine.
+
+Then an alias, `www`, as a CNAME pointing to `labserver.rtsnetworking.local`. A CNAME points at another name, not an IP address, so when the client looks up `www`, the answer comes back as `labserver` with `www` listed under "Aliases".
+
+.www cname record
+image::/post/media/sysadmin-1-lab-5-managing-dns/www-cname.png[www cname record]
+
+.looking up the www alias
+image::/post/media/sysadmin-1-lab-5-managing-dns/www-lookup.png[looking up the www alias]
+
+== Reverse lookups
+
+Next I created an AD-integrated reverse lookup zone for `192.168.1.0/24`. Reverse zones live under `in-addr.arpa` with the octets reversed, so this one is `1.168.192.in-addr.arpa`.
+
+.the reverse lookup zone
+image::/post/media/sysadmin-1-lab-5-managing-dns/reverse-zone.png[the reverse lookup zone]
+
+Inside it, a PTR record for host `250` that points back to `RTS-DC1.rtsnetworking.local`:
+
+.ptr record for 192.168.1.250
+image::/post/media/sysadmin-1-lab-5-managing-dns/ptr-record.png[ptr record for 192.168.1.250]
+
+Now `nslookup 192.168.1.250` returns the DC's name, and the `UnKnown` from earlier turns into `RTS-DC1.rtsnetworking.local`.
+
+.reverse lookup working
+image::/post/media/sysadmin-1-lab-5-managing-dns/reverse-lookup.png[reverse lookup working]
+
+To check everything at once I ran all of the lookups in a loop:
+
+.forward and reverse lookups together
+image::/post/media/sysadmin-1-lab-5-managing-dns/all-lookups.png[forward and reverse lookups together]
+
+== Dynamic DNS
+
+The client gets its address from DHCP (as of link:/post/sysadmin-1-lab-4-dhcp/[Lab 4]), so nobody ever created a DNS record for it by hand. After an `ipconfig /renew`, the client registered itself in the zone, with an A record for `rts-client1` at its reserved address, `192.168.1.110`. You can tell it's dynamic from the timestamp and the shorter 20-minute TTL. The zone only allows *secure* dynamic updates, so only authenticated domain members can register or change their records.
+
+.the dynamically registered client record
+image::/post/media/sysadmin-1-lab-5-managing-dns/client-dynamic-record.png[the dynamically registered client record]
+
+.looking up the client by name
+image::/post/media/sysadmin-1-lab-5-managing-dns/client-lookup.png[looking up the client by name]
+
+== The client cache
+
+Windows caches DNS answers locally. `ipconfig /flushdns` clears that cache, a `ping` repopulates it, and `ipconfig /displaydns` shows the cached entry along with its remaining TTL. The lab uses `ping` on purpose here, because `nslookup` talks to the DNS server directly and skips the Windows resolver cache.
+
+.flushing and repopulating the cache
+image::/post/media/sysadmin-1-lab-5-managing-dns/flush-cache.png[flushing and repopulating the cache]
+
+== DNS on the wire
+
+With the cache flushed, I captured a lookup of `labserver` in Wireshark. The query goes from the client (`192.168.1.110`) to the DC on UDP 53, and the response comes back with the A record for `192.168.1.250`. You can also see the extra queries `nslookup` makes, like the PTR lookup for the server's own address and the AAAA query.
+
+.dns query and response in wireshark
+image::/post/media/sysadmin-1-lab-5-managing-dns/wireshark.png[dns query and response in wireshark]
+
+== A standard primary zone, for comparison
+
+To compare with the AD-integrated zone, I created a standard primary zone, `dnsdemo.test`, which is stored in a regular zone file on the server with dynamic updates turned off. `Get-DnsServerZone` shows the difference in the `IsDsIntegrated` column.
+
+.both zones side by side
+image::/post/media/sysadmin-1-lab-5-managing-dns/dnsdemo-zone.png[both zones side by side]
+
+.resolving a record from the standard zone
+image::/post/media/sysadmin-1-lab-5-managing-dns/dnsdemo-lookup.png[resolving a record from the standard zone]
+
+== Forwarders and root hints
+
+The last thing to look at was how the server handles names it isn't authoritative for. A forwarder sends those queries on to another DNS server, a conditional forwarder does the same thing but only for one specific domain, and root hints are the fallback for doing full recursion from the root servers. The handout expects no forwarders, since its lab network has no internet access. Mine does have internet access (through the SNAT rule on my Sylve switch from link:/post/sysadmin-1-lab-3-active-directory/[Lab 3]), so `RTS-DC1` forwards anything it can't answer to `1.1.1.1`. That's how the lab machines resolve internet names while still using the DC for DNS.
+
+.dns forwarder settings
+image::/post/media/sysadmin-1-lab-5-managing-dns/forwarders.png[dns forwarder settings]
+
+== Final check
+
+By the end, the zone had `labserver` (A), `www` (CNAME), the dynamic `RTS-CLIENT1` record, and the original `rts-dc1` record, and every forward and reverse lookup from the client resolved correctly.
+
+.final records in the zone
+image::/post/media/sysadmin-1-lab-5-managing-dns/final-records.png[final records in the zone]
+
+.final lookups from the client
+image::/post/media/sysadmin-1-lab-5-managing-dns/final-lookups.png[final lookups from the client]
+
+The main thing I took away from this lab is how much Active Directory depends on DNS. There's a reason "it's always DNS" is a running joke, and after looking at all of those SRV records, I can see why.

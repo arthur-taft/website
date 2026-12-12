@@ -1,0 +1,23 @@
+= Practical Cryptography: Class Overview
+:date: 2026-11-23
+:summary: An overview of my Practical Cryptography class, from password entropy to a WireGuard VPN, and links to all of my writeups for it
+:tags: coursework
+
+This semester I also took Practical Cryptography. The name is accurate: there was very little math on paper and a lot of actually using crypto on real systems. Every homework was something hands-on.
+
+It started with password entropy and why AES on its own isn't enough without the right mode, then moved to the stuff that holds the internet together: HTTPS with Let's Encrypt (on the server this site runs on), PGP email, SSH, and finally a WireGuard VPN into my homelab.
+
+For anything involving keys, the writeups only show the public halves and the commands, never the secrets.
+
+== The writeups
+
+I wrote up 6 assignments from this class. They live on my writeups site, link:https://writeups.arthurtaft.net/[writeups.arthurtaft.net], along with the rest of my coursework. Here they are in order:
+
+link:https://writeups.arthurtaft.net/post/practical-cryptography-homework-1-password-entropy/[Homework 1: Password Entropy]:: Designing a 128-bit password policy, comparing it to Diceware, and measuring a real site's policy.
+link:https://writeups.arthurtaft.net/post/practical-cryptography-homework-2-aes-modes/[Homework 2: Seeing ECB vs CBC]:: Encrypting the same repetitive file with AES-128 in ECB and CBC modes and comparing the output in a hex dump.
+link:https://writeups.arthurtaft.net/post/practical-cryptography-homework-3-https-server/[Homework 3: HTTPS with Let's Encrypt]:: Putting a web server online with a domain name and an auto-renewing Let's Encrypt certificate, then picking the certificate and TLS connection apart.
+link:https://writeups.arthurtaft.net/post/practical-cryptography-homework-4-pgp-email/[Homework 4: PGP Encrypted Email]:: Generating an OpenPGP key in Thunderbird, publishing it, and sending signed and encrypted email.
+link:https://writeups.arthurtaft.net/post/practical-cryptography-homework-5-ssh/[Homework 5: More Than Logins with SSH]:: Host keys, key-based login with ssh-agent, local port forwarding, and copying files with scp and sftp.
+link:https://writeups.arthurtaft.net/post/practical-cryptography-homework-6-wireguard-vpn/[Homework 6: A WireGuard VPN for My Homelab]:: Setting up a WireGuard server with peers for my phone and laptop, and how its keys and AllowedIPs fit together.
+
+You can also see the whole class as one list, with tags and search, on the link:https://writeups.arthurtaft.net/#practical-cryptography[writeups site].

@@ -1,0 +1,63 @@
+= Data Communications and Networking Final Project: Designing an Enthusiast Home Network
+:date: 2025-04-20
+:summary: Designing a home network for a client who wants an office, LAN parties, and a game server, from the diagram down to device configs
+:series: Data Communications and Networking
+:series-order: 1
+:tags: networking
+
+The final project for Data Communications and Networking was to design a complete network for a client, including a diagram, a legend with addressing, hardware specs, configuration steps for every device, a budget, and a justification for all of it.
+
+My made-up client had recently come into some money and wanted to upgrade their home network. They're a gamer who wants the best of the best, but they also wanted a real home office with Windows, Linux, and Mac desktops, a game server so they could host LAN parties, and Wi-Fi for their laptop, tablet, and phone.
+
+== The diagram
+
+.network diagram
+image::/post/media/data-communications-networking-final-project-home-network-upgrade/network-diagram.png[network diagram]
+
+The layout is a star with two branches off the router:
+
+* The *router* (B) connects to the internet, the office machines (E, F, G), the printer (H), the access point (D), and the switch (C).
+* The *switch* (C) is dedicated to the gaming side: two gaming desktops (I, J) and the game server (K).
+* The *access point* (D) serves the wireless devices: two laptops, the client's MacBook, a tablet, and a phone (L through P).
+
+== Addressing
+
+I split the network into two `/24` subnets:
+
+[cols="1,2"]
+|===
+|Subnet |Devices
+
+|`192.168.0.0/24` |Router, switch, AP, office desktops, printer, and all wireless devices
+|`192.168.1.0/24` |Gaming desktops and the game server
+|===
+
+The router gets `.1`, and infrastructure and wired devices get low static addresses, with the wireless devices starting at `.20`. Putting the gaming machines on their own subnet keeps LAN party traffic separate from the office.
+
+== Hardware
+
+For the network itself I went with UniFi gear:
+
+* *UniFi Dream Machine Pro* as the router, with 10GbE WAN and LAN ports
+* *UniFi Pro HD 24* managed switch, with 2.5GbE ports for every machine and 10GbE uplinks
+* *UniFi U7 Pro XG* access point, with Wi-Fi 7 and a 10GbE uplink
+
+The game server was where the client's budget really got spent: a 16-core AMD EPYC 4004-series CPU, 192 GB of DDR5, a PCIe 5.0 NVMe boot drive, an 8 TB SSD for game data, a 24 TB hard drive for backups, and a 10GbE network card. The rest of the machines were sized for what they'd actually be doing. The office PC is a modest Ryzen 5 build, the creative side is a Mac Studio, and the laptops range from a budget ThinkPad for office work to a Framework 16 for gaming on the go.
+
+== Configuration
+
+Every device got a short configuration checklist. A few of the highlights:
+
+*Router:* two LAN ranges for the two subnets, NAT enabled, the firewall set to block anonymous requests from the internet and filter multicast, and the default admin password changed.
+
+*Access point:* separate SSIDs for the 2.4, 5, and 6 GHz bands, WPA2/WPA3 mixed mode so older devices can still connect, fixed channels (channel 6 on 2.4 GHz so it doesn't overlap with 1 or 11), and MAC filtering with every wireless device added after purchase.
+
+*Game server:* Gentoo Linux with a kernel built from `localmodconfig`, so it only includes drivers for the hardware that's actually there. Root login is disabled in favor of an unprivileged user with sudo, it has a static IP on the gaming subnet, and it runs a Java 21 Minecraft server.
+
+*Windows machines:* Windows 11 Pro installed with a local account instead of a Microsoft account (`start ms-cxh:localonly` from the Shift+F10 prompt during setup), a static IP, the BitLocker recovery key saved somewhere safe, Defender on, and fully updated before anything else gets installed.
+
+*Every device:* change the default admin password. It was on almost every checklist, because default credentials are one of the easiest ways into a network.
+
+== Justification
+
+The goal was a "set it and forget it" network that would last. The client wanted top-tier gaming performance, a solid home office, and reliable wired and wireless connections everywhere in the house. The UniFi gear gives multi-gig wired connections and low-latency Wi-Fi from a single management interface, the game server has enough CPU, memory, and storage to host for a whole LAN party, and the office has Windows, Linux, and macOS for productivity, creative work, and testing across platforms.

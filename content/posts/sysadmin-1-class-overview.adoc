@@ -1,0 +1,25 @@
+= Sysadmin 1: Class Overview
+:date: 2026-12-06
+:summary: An overview of Server Administration I (CYBR 2650): Windows Server 2025 from a fresh install to a full domain, and links to all of my writeups for it
+:tags: coursework
+
+This semester I took Server Administration I (CYBR 2650). The whole class was built around Windows Server 2025, which was a change of pace for me, since almost everything I run at home is Linux. It started with installing Windows Server twice, once with the full GUI and once as Server Core, and ended with a domain that had its own DHCP, DNS, a print server, an SSTP VPN, and an internal website on IIS.
+
+Every lab from Lab 3 on built on the same `rtsnetworking.local` domain, so the class felt less like a set of separate assignments and more like slowly growing one small network. I ran all of it on my own lab instead of VirtualBox, and from Lab 3 on I ran the servers as Server Core, so a lot of these writeups are PowerShell instead of screenshots of wizards.
+
+== The writeups
+
+I wrote up 10 assignments from this class. They live on my writeups site, link:https://writeups.arthurtaft.net/[writeups.arthurtaft.net], along with the rest of my coursework. Here they are in order:
+
+link:https://writeups.arthurtaft.net/post/sysadmin-1-lab-1-installing-windows-server/[Lab 1: Installing Windows Server 2025]:: Installing Windows Server 2025 Desktop Experience and Server Core for my Sysadmin 1 class.
+link:https://writeups.arthurtaft.net/post/sysadmin-1-lab-2-configuring-windows-server/[Lab 2: Configuring Windows Server 2025]:: Initial server configuration with Server Manager on Desktop Experience and sconfig on Server Core.
+link:https://writeups.arthurtaft.net/post/sysadmin-1-lab-3-active-directory/[Lab 3: Building an Active Directory Domain]:: Standing up the rtsnetworking.local domain with a Windows 11 client, shared folders, Group Policy, and delegated permissions.
+link:https://writeups.arthurtaft.net/post/sysadmin-1-lab-4-dhcp/[Lab 4: Managing DHCP]:: Installing, authorizing, and configuring a DHCP server for the rtsnetworking.local lab network.
+link:https://writeups.arthurtaft.net/post/sysadmin-1-lab-5-managing-dns/[Lab 5: Managing DNS]:: Working with A, CNAME, and PTR records, reverse zones, dynamic DNS, and DNS traffic on Windows Server 2025.
+link:https://writeups.arthurtaft.net/post/sysadmin-1-homework-1/[Homework 1: Putting the First Five Labs Together]:: A less guided review of Windows Server basics, Active Directory, Group Policy, DHCP, and DNS.
+link:https://writeups.arthurtaft.net/post/sysadmin-1-homework-2/[Homework 2: Storage, Hyper-V, Printing, and WSUS]:: Notes on Windows file and storage services, Hyper-V, print servers, and WSUS from my second Sysadmin 1 homework.
+link:https://writeups.arthurtaft.net/post/sysadmin-1-lab-6-print-server/[Lab 6: Building a Print Server]:: Deploying a domain-joined Windows print server with group-based permissions, printer priorities, and printer pooling, all without a real printer.
+link:https://writeups.arthurtaft.net/post/sysadmin-1-lab-7-sstp-vpn/[Lab 7: Setting Up an SSTP VPN]:: Building a Windows Server 2025 RRAS VPN server with SSTP, a self-signed certificate, and domain authentication to reach a private share.
+link:https://writeups.arthurtaft.net/post/sysadmin-1-homework-3/[Homework 3: Hosting a Site on IIS]:: Standing up an IIS website with a DNS record, plus scenarios on VPNs, certificates, iSCSI, and failover clustering.
+
+You can also see the whole class as one list, with tags and search, on the link:https://writeups.arthurtaft.net/#sysadmin-1[writeups site].

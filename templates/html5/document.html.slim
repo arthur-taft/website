@@ -18,11 +18,15 @@ html lang="en"
     #main-cont
       #top-nav
         ul.nav-list
-          li.nav-item: a.nav-link href="/" home
-          li.nav-item: a.nav-link href="/blog" blog
-          li.nav-item: a.nav-link href="/resume" resume
-          li.nav-item: a.nav-link href="/contact" contact
-          li.nav-item: a.nav-link href="/about" about me
+          - if (attr 'nav') == 'writeups'
+            li.nav-item: a.nav-link href="/" writeups
+            li.nav-item: a.nav-link href="https://arthurtaft.net/" back to arthurtaft.net
+          - else
+            li.nav-item: a.nav-link href="/" home
+            li.nav-item: a.nav-link href="/blog" blog
+            li.nav-item: a.nav-link href="/resume" resume
+            li.nav-item: a.nav-link href="/contact" contact
+            li.nav-item: a.nav-link href="/about" about me
       #title-div
         h1.logo
           | &gt;_

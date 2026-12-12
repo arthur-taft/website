@@ -1,0 +1,45 @@
+= Practical Cryptography Homework 4: PGP Encrypted Email
+:date: 2026-11-03
+:summary: Generating an OpenPGP key in Thunderbird, publishing it, and sending signed and encrypted email
+:series: Practical Cryptography
+:tags: encryption
+
+The fourth homework moved from encrypting files to encrypting email, using OpenPGP. The goal was to generate a keypair, publish the public key so other people could find it, and then send email that was signed, encrypted, or both.
+
+== Generating a key
+
+Thunderbird has OpenPGP support built in now, so there's no extra plugin to install. Under the account settings, "End-To-End Encryption" lets you create a new key for an account. I made mine for `arthur@arthurtaft.net`.
+
+The key is really a keypair:
+
+* The *private key* stays with me. It's what I use to sign messages and to decrypt messages sent to me.
+* The *public key* is what I hand out. Other people use it to encrypt messages to me and to check my signatures.
+
+== Publishing the public key
+
+A public key isn't much use if nobody can find it. The assignment had us export the public key (and _only_ the public key) to a file and upload it to https://keys.openpgp.org[keys.openpgp.org]. That keyserver won't list a key under an email address until you click a verification link sent to that address, which keeps people from uploading a key with someone else's email on it.
+
+That only proves that whoever uploaded the key can read that inbox, though. The real check is the fingerprint, which is why the assignment listed my professor's full key fingerprint next to their email address. If someone slipped me a different key with the same email address, the fingerprint wouldn't match.
+
+== Signed, encrypted, and both
+
+Then I sent three emails to my professor:
+
+. *Signed only*: the message is readable by anyone, but it carries a signature made with my private key. Anyone with my public key can check that I wrote it and that nobody changed it on the way.
+. *Encrypted only*: the message is encrypted with my professor's public key, so only their private key can open it. But nothing proves it came from me.
+. *Signed and encrypted*: both at once. Only the recipient can read it, and they can tell it really came from me.
+
+Under the hood, PGP doesn't encrypt the whole message with the public key. It encrypts the message with a random symmetric session key, then encrypts that session key with each recipient's public key. That's also how one message can go to several people: the body is only encrypted once, and each recipient gets their own copy of the session key.
+
+The last part was swapping signed and encrypted emails with a classmate. Here's what Thunderbird shows for their reply:
+
+.a signed and encrypted reply
+image::/post/media/practical-cryptography-homework-4-pgp-email/signed-and-encrypted.png[a signed and encrypted reply]
+
+"Good Digital Signature" means the signature checked out against a key I'd already verified, and "Message Is Encrypted" means it was decrypted with my private key. (I've hidden my classmate's details.)
+
+== What PGP doesn't hide
+
+PGP protects the body of the message, but email still has to be delivered, so the sender, the recipients, and the time are all out in the open. Traditionally the subject line was too, although newer clients like Thunderbird can tuck it inside the encrypted part. So it hides _what_ you said, but not _who_ you said it to.
+
+This setup came up again right away: my professor sent each of us the password for the SSH server in link:/post/practical-cryptography-homework-5-ssh/[Homework 5] in a PGP-encrypted email.

@@ -5,3 +5,10 @@ This is all of the code for my personal website :)
 Inspired by YSAP
 
 Made with Gentoo Linux and Neovim (btw)
+
+=== Writeups site
+
+Class writeups live in `content-writeups/` and `static-writeups/` and build into
+`site-writeups/` for writeups.arthurtaft.net with `make writeups`. Old
+`/blog/post/<slug>/` links are redirected by the nginx snippet that
+`make redirects` writes to `nginx/writeups-redirects.conf`.

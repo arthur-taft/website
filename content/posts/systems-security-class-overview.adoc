@@ -1,0 +1,19 @@
+= Systems Security: Class Overview
+:date: 2025-06-28
+:summary: An overview of my Systems Security class, from Wi-Fi scanning to writing security policies, and links to all of my writeups for it
+:tags: coursework
+
+In the summer of 2025 I took Systems Security. Most of the homework was about the security of the stuff you actually use every day, rather than an enterprise network.
+
+That meant surveying the Wi-Fi around me, setting up a password manager and two-factor authentication, writing a btrfs snapshot backup script for my Gentoo laptop and patching it, and finally writing an IT security policy and an acceptable use policy.
+
+== The writeups
+
+I wrote up 4 assignments from this class. They live on my writeups site, link:https://writeups.arthurtaft.net/[writeups.arthurtaft.net], along with the rest of my coursework. Here they are in order:
+
+link:https://writeups.arthurtaft.net/post/systems-security-homework-4-wireless-scanning/[Homework 4: Wireless Scanning]:: Surveying the Wi-Fi around me with inSSIDer and Vistumbler to see how crowded the spectrum is and how well it's secured.
+link:https://writeups.arthurtaft.net/post/systems-security-homework-5-passwords-and-2fa/[Homework 5: Password Managers and Two-Factor Authentication]:: Setting up a password manager across devices, replacing a weak password, and turning on two-factor authentication.
+link:https://writeups.arthurtaft.net/post/systems-security-homework-6-backups-and-patching/[Homework 6: Btrfs Backups and Patching]:: Writing a btrfs snapshot backup script for my Gentoo laptop, scheduling it with cron, and patching glibc.
+link:https://writeups.arthurtaft.net/post/systems-security-homework-7-security-policies/[Homework 7: Writing a Security Policy and an Acceptable Use Policy]:: Writing an IT security policy for a made-up nonprofit and an acceptable use policy for a made-up apartment complex.
+
+You can also see the whole class as one list, with tags and search, on the link:https://writeups.arthurtaft.net/#systems-security[writeups site].

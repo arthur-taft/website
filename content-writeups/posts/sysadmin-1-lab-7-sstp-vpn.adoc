@@ -1,0 +1,179 @@
+= Sysadmin 1 Lab 7: Setting Up an SSTP VPN
+:date: 2026-12-05
+:summary: Building a Windows Server 2025 RRAS VPN server with SSTP, a self-signed certificate, and domain authentication to reach a private share
+:series: Sysadmin 1
+:tags: windows, vpn, active-directory
+
+The last lab of the semester was the most involved one. The goal is to build a VPN server with Routing and Remote Access (RRAS), then use it to connect a "remote" Windows 11 machine that sits on a completely separate network to a file share on the internal LAN. The VPN uses SSTP, which is basically PPP tunneled inside TLS on TCP 443.
+
+== Topology
+
+This lab adds two new machines and a second isolated network:
+
+[cols="1,1,1"]
+|===
+|Machine |Address |Network
+
+|`RTS-DC1` (existing) |`192.168.1.250/24` |`CYBR2650-AD`
+|`RTS-VPN1` LAN NIC |`192.168.1.253/24` |`CYBR2650-AD`
+|`RTS-VPN1` OUTSIDE NIC |`172.20.50.1/24` |`CYBR2650-OUTSIDE`
+|`RTS-REMOTE1` |`172.20.50.10/24` |`CYBR2650-OUTSIDE`
+|===
+
+The "outside" network is just another isolated virtual network standing in for the internet. In Sylve, I created a second standard switch for it, `CYBR2650-OUTSIDE`. Unlike `CYBR2650-AD`, it has no SNAT rule, and no traffic is allowed from it to either my home LAN or the lab network, so it really is cut off. `RTS-REMOTE1` can only talk to the outside interface of `RTS-VPN1`, so the only way it can reach the LAN is through the VPN.
+
+VPN clients get addresses from a static RRAS pool, `192.168.1.224` - `192.168.1.239`. That's on the LAN subnet but outside the DHCP scope from link:/post/sysadmin-1-lab-4-dhcp/[Lab 4], so the first step was confirming the two don't overlap.
+
+.rts-dc1 ip configuration
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/dc-ipconfig.png[rts-dc1 ip configuration]
+
+.the existing dhcp scope ends at .199
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/dhcp-scope.png[the existing dhcp scope ends at .199]
+
+== RTS-VPN1
+
+The VPN server is a new Windows Server 2025 VM in Sylve with two NICs, one on each network.
+
+.rts-vpn1 with two network interfaces
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/vm-nics.png[rts-vpn1 with two network interfaces]
+
+.rts-vpn1 in sconfig
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/sconfig-name.png[rts-vpn1 in sconfig]
+
+Neither NIC gets a default gateway. The LAN side uses `RTS-DC1` for DNS, and the outside side has no DNS at all. The lab also has you turn off DNS registration on the outside NIC, so the server doesn't register its outside address in the domain's DNS. After that, the server joined the domain.
+
+.lan and outside adapter configuration
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/nic-config.png[lan and outside adapter configuration]
+
+== The account and the share
+
+On the DC, I created an `RTS-VPNUsers` group and a `VPNLabUser` account in it, with the Dial-in permission set to *Allow access*. I also created a second account, `VPNDenied`, with Dial-in set to *Deny access* for testing later.
+
+.vpnlabuser allowed to dial in
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/dialin-allow.png[vpnlabuser allowed to dial in]
+
+On `RTS-VPN1`, I created `C:\VPNLab\PrivateShare` with a `Welcome.txt` inside, and shared it as `RTS-VPN-Share`, with access for `RTS-VPNUsers` on both the share and the NTFS permissions.
+
+.share, permissions, and welcome.txt
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/share-config.png[share, permissions, and welcome.txt]
+
+== Installing RRAS
+
+The VPN role is *Remote Access* with the *DirectAccess and VPN (RAS)* role service. After installing it, I configured RRAS with a custom configuration that only has VPN access enabled, and started the service.
+
+.directaccess and vpn (ras) installed
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/ras-installed.png[directaccess and vpn (ras) installed]
+
+.remoteaccess service running
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/remoteaccess-running.png[remoteaccess service running]
+
+== The certificate
+
+SSTP runs over TLS, so the server needs a certificate whose name matches the hostname clients connect to. For a lab, a self-signed certificate is fine:
+
+[source,powershell]
+----
+$cert = New-SelfSignedCertificate -DnsName "vpn.rtsnetworking.local" `
+    -CertStoreLocation "Cert:\LocalMachine\My" `
+    -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 `
+    -HashAlgorithm SHA256 -NotAfter (Get-Date).AddYears(1)
+
+Export-Certificate -Cert $cert -FilePath "C:\VPNLab\vpn-server.cer" -Force
+----
+
+Only the *public* certificate gets exported. The private key never leaves the VPN server.
+
+.the vpn certificate with its private key
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/cert-created.png[the vpn certificate with its private key]
+
+Then I bound that certificate to SSTP in RRAS. `Get-RemoteAccess` shows it as the SSL certificate.
+
+.ssl certificate bound in rras
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/cert-binding.png[ssl certificate bound in rras]
+
+== Addressing, ports, and authentication
+
+Next, I set the RRAS static address pool to `192.168.1.224` - `192.168.1.239`.
+
+.rras static address pool
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/address-pool.png[rras static address pool]
+
+For authentication, MS-CHAP v2 is the only method accepted, and SSTP is enabled for remote access with 5 ports. PPTP and L2TP stay disabled, since Windows Server 2025 doesn't accept those by default for new RRAS configurations anymore.
+
+.authentication protocols and port configuration
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/sstp-ports-auth.png[authentication protocols and port configuration]
+
+The lab is upfront that MS-CHAP v2 has known weaknesses. It's only acceptable here because it's wrapped in the SSTP TLS tunnel on an isolated network. A real deployment should use certificate-based EAP-TLS instead.
+
+== The remote client
+
+`RTS-REMOTE1` is a Windows 11 VM in a workgroup (not domain-joined) whose only NIC is on the outside network. For it to trust the VPN server, I imported the public `vpn-server.cer` into its *Trusted Root Certification Authorities* store. There's no DNS on the outside network, so I added a hosts file entry for the VPN name:
+
+[source]
+----
+172.20.50.1 vpn.rtsnetworking.local
+----
+
+Then I created the VPN profile with PowerShell. It's SSTP-only, with split tunneling and a route for just the internal subnet:
+
+[source,powershell]
+----
+Add-VpnConnection -Name "RTS-SSTP-Lab" `
+    -ServerAddress "vpn.rtsnetworking.local" -TunnelType Sstp `
+    -AuthenticationMethod MSChapv2 -EncryptionLevel Required `
+    -SplitTunneling -Force
+Add-VpnConnectionRoute -ConnectionName "RTS-SSTP-Lab" `
+    -DestinationPrefix "192.168.1.0/24"
+----
+
+A quick `Test-NetConnection` confirmed TCP 443 was reachable on the VPN server's outside address:
+
+.tcp 443 reachable from rts-remote1
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/tcp-443-test.png[tcp 443 reachable from rts-remote1]
+
+.the trusted root certificate and the sstp profile
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/trusted-root-profile.png[the trusted root certificate and the sstp profile]
+
+== Connecting
+
+Before connecting, I tested whether the remote client could reach the file share on TCP 445. It couldn't, which is what we want:
+
+.no route to the share before the vpn
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/pre-vpn-445.png[no route to the share before the vpn]
+
+Then I connected as `RTSNETWORKING\VPNLabUser`. The connection came up and the VPN interface got `192.168.1.225` from the RRAS pool. RRAS normally keeps the first address of the pool for the server itself, which is why the client didn't get `.224`.
+
+.connected with an address from the rras pool
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/vpn-connected.png[connected with an address from the rras pool]
+
+With the tunnel up, `+\\192.168.1.253\RTS-VPN-Share+` opened, and so did `Welcome.txt`:
+
+.opening welcome.txt through the vpn
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/share-opened.png[opening welcome.txt through the vpn]
+
+== Authentication vs. authorization
+
+The last test was connecting as `VPNDenied`. The connection was refused with error 812, meaning it was blocked by a policy on the RAS server.
+
+.vpndenied rejected with error 812
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/vpndenied-812.png[vpndenied rejected with error 812]
+
+This is a good example of the difference between authentication and authorization. Authentication is proving that you are who you say you are, usually by presenting credentials. Authorization is what you're allowed to do once that's established. `VPNDenied` has a perfectly valid domain account, but it isn't authorized to use the VPN. Even for `VPNLabUser`, connecting to the VPN and being allowed to open the share are separate checks: the VPN gets you onto the network, and the share and NTFS permissions decide what you can touch once you're there.
+
+== Wrapping up
+
+The lab finished with shutting both new VMs down cleanly and taking completion snapshots.
+
+.rts-vpn1 shut down
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/vpn1-shutdown.png[rts-vpn1 shut down]
+
+.rts-remote1 shut down
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/remote1-shutdown.png[rts-remote1 shut down]
+
+.rts-vpn1 completion snapshot
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/vpn1-snapshot.png[rts-vpn1 completion snapshot]
+
+.rts-remote1 completion snapshot
+image::/post/media/sysadmin-1-lab-7-sstp-vpn/remote1-snapshot.png[rts-remote1 completion snapshot]
+
+This lab pulled together almost everything from the semester: AD accounts and groups, DNS names, static addressing that stays clear of the DHCP scope, share permissions, and certificates. That made it a good one to end on.

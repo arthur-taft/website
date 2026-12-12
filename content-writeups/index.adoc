@@ -1,0 +1,11 @@
+= Writeups
+:browser-title: writeups
+:page-path: /
+:page-script: /scripts/blog.js
+:description: Labs, homework, and projects from my classes, grouped by class.
+
+These are the writeups for the labs, homework, and projects from my classes, grouped by class. They cover what each assignment was about, how I approached it, and what I learned, but they aren't answer keys. My personal blog lives at link:https://arthurtaft.net/blog/[arthurtaft.net/blog^].
+
+++++
+<div id="blog-list" data-posts-json="/post/posts.json" data-list-path="/"></div>
+++++

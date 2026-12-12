@@ -1,0 +1,45 @@
+= Systems Security Homework 4: Wireless Scanning
+:date: 2025-06-11
+:summary: Surveying the Wi-Fi around me with inSSIDer and Vistumbler to see how crowded the spectrum is and how well it's secured
+:series: Systems Security
+:tags: networking
+
+In the summer of 2025 I took Systems Security, and this homework was about the Wi-Fi around me: how crowded the airwaves are, which channels everyone is on, and whether the networks nearby are using decent encryption.
+
+Some ground rules for this post: every network name and MAC address in these screenshots has been blanked out. Some of those networks are mine and some are my neighbors', and neither should be on the internet.
+
+== Part 1: inSSIDer
+
+The first tool was inSSIDer, a Windows Wi-Fi scanner. You pick your wireless card, hit scan, and give it a few minutes to collect every access point it can hear.
+
+.inSSIDer results (network names removed)
+image::/post/media/systems-security-homework-4-wireless-scanning/inssider.png[inssider results]
+
+The columns are signal strength, number of radios, channel, security, supported standards, and max data rate. A few things jump out:
+
+* Almost everything on 2.4 GHz is sitting on *channel 6*. On 2.4 GHz only channels 1, 6, and 11 don't overlap, so everyone piling onto one of them means they all share the same airtime.
+* There are a bunch of `[HIDDEN]` networks. A hidden SSID doesn't actually hide anything. The access point still transmits, and scanners can still see it and often match it to a visible network on the same hardware. It's not a security feature.
+* The two `DIRECT-` entries are printers broadcasting Wi-Fi Direct networks, which is something most people don't know their printer is doing.
+* The orange locks flag networks that still allow older, weaker security alongside WPA2.
+
+== Part 2: Vistumbler
+
+The second part called for a mobile Wi-Fi analyzer. I used Vistumbler on Windows instead, which scans for access points the same way and logs a lot more detail.
+
+.Vistumbler main view (MAC addresses and SSIDs removed)
+image::/post/media/systems-security-homework-4-wireless-scanning/vistumbler.png[vistumbler main view]
+
+The main view lists every BSSID it sees with signal strength, channel, authentication, encryption, manufacturer, and radio type. It saw 16 BSSIDs in total. Most are WPA2-Personal with CCMP (AES), which is what you want to see. Two of them use *OWE* (Opportunistic Wireless Encryption), the "Enhanced Open" mode from the WPA3 family. OWE gives an open network per-client encryption without a password, so people on a guest network can't sniff each other's traffic.
+
+You can also see a lot of BSSIDs with no SSID. A single access point often advertises several networks (2.4 GHz, 5 GHz, guest, hidden), each with its own BSSID, which is why 16 entries come from far fewer physical devices.
+
+.5 GHz channel graph (network names removed)
+image::/post/media/systems-security-homework-4-wireless-scanning/channel-graph.png[5 GHz channel graph]
+
+The 5 GHz graph tells a very different story than 2.4 GHz. Only two channel groups are in use, around 48 and 161, and the rest of the band is empty. 5 GHz has far more non-overlapping channels and the signal doesn't travel as far, so neighbors interfere with each other much less.
+
+== What I took away from it
+
+* *2.4 GHz is crowded and 5 GHz isn't.* If a device supports 5 GHz, that's where it should be. On 2.4 GHz, picking 1 or 11 instead of the channel 6 that everyone else is on would help.
+* *Signal strength matters.* Anything around -85 dBm or weaker is basically a dead spot, and an access point on the same channel as a stronger neighbor gets slowed down by it.
+* *Encryption around me was mostly good.* Everything was at least WPA2, but a couple of networks still allowed older WPA, and nothing was running WPA3-Personal yet.

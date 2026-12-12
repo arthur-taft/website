@@ -1,0 +1,85 @@
+= AWS Cloud Foundations Lab 3: Introduction to Amazon EC2
+:date: 2026-10-05
+:summary: Launching, monitoring, resizing, and protecting an EC2 instance running a simple web server
+:series: AWS Cloud Foundations
+:tags: aws, web, monitoring
+
+Lab 3 of AWS Cloud Foundations zooms in on EC2 itself. You launch a web server, look at how to monitor it, open it up to web traffic, resize it, and then play with termination protection. It builds on the network from link:/post/aws-cloud-foundations-lab-2-vpc-web-server/[Lab 2], since the instance goes into the same kind of `Lab VPC`.
+
+Like the other AWS posts, I didn't take screenshots for this one, so it's commands and notes.
+
+== Launching the instance
+
+The instance settings were:
+
+[cols="1,1"]
+|===
+|Setting |Value
+
+|Name |`Web Server`
+|AMI |Amazon Linux
+|Instance type |`t3.micro`
+|Key pair |None (no SSH needed in this lab)
+|Network |`Lab VPC`, public subnet
+|Security group |New group, `Web Server security group`, with *no* inbound rules
+|Storage |8 GiB root volume
+|Termination protection |Enabled
+|===
+
+Two of those are worth calling out. The security group starts out with zero inbound rules on purpose (the console adds an SSH rule by default, and the lab has you remove it), so nothing can reach the instance yet. And termination protection is turned on under *Advanced details*, which comes back at the end of the lab.
+
+The user data installs Apache and writes a one-line page:
+
+[source,bash]
+----
+#!/bin/bash
+yum -y install httpd
+systemctl enable httpd
+systemctl start httpd
+echo '<html><h1>Hello From Your Web Server!</h1></html>' > /var/www/html/index.html
+----
+
+== Monitoring
+
+Once the instance was running, the lab walks through the built-in ways to check on it:
+
+* *Status checks*: the system status check covers the AWS side (the host hardware, power, networking), and the instance status check covers your side (the OS, networking config, running out of memory). If the system check fails, stopping and starting the instance moves it to new hardware. If the instance check fails, that's on you to fix.
+* *Monitoring tab*: basic CloudWatch metrics like CPU utilization, network in and out, and disk activity, sampled every 5 minutes for free. Detailed monitoring gets you 1-minute data for a cost.
+* *Get system log*: the console output from boot. Scrolling through it, you can see the `httpd` package being installed by the user data, which is a handy way to debug a user data script that didn't work.
+* *Get instance screenshot*: an actual image of the instance's console. It's mostly useful when an instance won't boot and you can't connect to it.
+
+== Opening up HTTP
+
+At this point, the instance's public IP doesn't load anything in a browser, because the security group still has no inbound rules. Adding one rule fixes it:
+
+[cols="1,1,1"]
+|===
+|Type |Port |Source
+
+|HTTP |80 |`0.0.0.0/0`
+|===
+
+Security group changes take effect right away with no restart, and refreshing the page showed "Hello From Your Web Server!".
+
+== Resizing
+
+To resize, the instance has to be stopped first. With it stopped, I:
+
+. changed the instance type from `t3.micro` to `t3.small`, which doubles the memory from 1 GiB to 2 GiB, and
+. modified the root EBS volume from 8 GiB to 10 GiB.
+
+Then I started it back up. This is "vertical scaling": the same server, just bigger. Note that stopping and starting gives the instance a new public IP unless it has an Elastic IP, so the old URL stops working. Also, growing the EBS volume only grows the disk. On a real server you'd still need to extend the partition and filesystem inside the OS to actually use the new space. EBS volumes can grow but never shrink.
+
+== Limits
+
+The lab also points you at *Service Quotas* to look at the EC2 limits on the account, like how many vCPUs worth of On-Demand instances you can run in a Region. These limits exist mostly to stop accidental (or malicious) runaway spending, and most of them can be raised by request.
+
+== Termination protection
+
+The last task was trying to terminate the instance. With termination protection on, the console refuses with a "Failed to terminate" error. To actually terminate it, I had to go to *Actions > Instance settings > Change termination protection*, disable it, and try again.
+
+Termination protection only blocks terminating from the console, CLI, or API. It doesn't stop the instance from being terminated by shutting it down from inside the OS if its shutdown behavior is set to terminate, and it doesn't stop an Auto Scaling group from terminating it either.
+
+== Takeaways
+
+This lab was the full lifecycle of a single EC2 instance: launch with user data, monitor, change its firewall, resize it, and finally protect it from (and then allow) termination. The biggest lesson for me was how much you can do without ever SSHing into the box, since user data, the system log, and security groups covered everything here.

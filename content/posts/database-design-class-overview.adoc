@@ -1,0 +1,20 @@
+= Database Design and Management: Class Overview
+:date: 2025-06-22
+:summary: An overview of Database Design and Management, from ER diagrams to a team-built database for the cyber club, and links to all of my writeups for it
+:tags: coursework
+
+Also in the summer of 2025, I took Database Design and Management. The class went in the order you'd actually build a database: ER diagrams first, then relational algebra and turning those diagrams into schemas, and only then real SQL in MySQL.
+
+It wrapped up with a team project where three of us designed and built a database for the SUU Cybersecurity Club, plus a team presentation on SQL injection.
+
+== The writeups
+
+I wrote up 5 assignments from this class. They live on my writeups site, link:https://writeups.arthurtaft.net/[writeups.arthurtaft.net], along with the rest of my coursework. Here they are in order:
+
+link:https://writeups.arthurtaft.net/post/database-design-labs-1-2-er-diagrams/[Labs 1-2: Entity-Relationship Diagrams in Dia]:: Reading and then designing ER diagrams in Dia, from strong and weak entities to cardinality and participation constraints.
+link:https://writeups.arthurtaft.net/post/database-design-erd-practice/[ERD Practice: Five Systems, Five Diagrams]:: Drawing ER diagrams for a music streaming service, an auction site, a movie database, an employee system, and a bank.
+link:https://writeups.arthurtaft.net/post/database-design-labs-3-4-relational-algebra-and-schemas/[Labs 3-4: Relational Algebra and Forward Engineering]:: Writing relational algebra queries in RelaX, then turning ER diagrams into relational schemas.
+link:https://writeups.arthurtaft.net/post/database-design-sql-practice/[SQL Assignments: Building a Library and Querying Sakila and Northwind]:: Creating my first schema in MySQL, then practicing joins, subqueries, and aggregates on the Sakila and Northwind sample databases.
+link:https://writeups.arthurtaft.net/post/database-design-team-project-cyber-club-database/[Team Project: A Database for the Cyber Club]:: Designing and building a MySQL database for the university cybersecurity club as a team, plus a team presentation on SQL injection.
+
+You can also see the whole class as one list, with tags and search, on the link:https://writeups.arthurtaft.net/#database-design-and-management[writeups site].

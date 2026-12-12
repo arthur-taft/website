@@ -1,0 +1,47 @@
+= Data Communications and Networking Labs 1-3: ipconfig, ping, and tracert
+:date: 2025-01-29
+:summary: Looking up my own addressing info, poking at latency with ping, and following a packet to Google with tracert
+:series: Data Communications and Networking
+:tags: networking, windows
+
+Back in the spring of 2025 I took Data Communications and Networking, my first real networking class. I'm going back and writing up that coursework now, starting with the first three labs. They're short, but they're the commands I still reach for any time a network acts up, so they're worth writing down.
+
+The rule for all three labs was to run them somewhere other than the classroom, so everything here was done from my own machine.
+
+== Lab 1: Who am I on this network?
+
+The first lab was just running `ipconfig /all` (or `ifconfig -a` / `ip a` on Linux and macOS) and pulling three things out of the output: the IP address, the MAC address, and the subnet mask.
+
+* The *IP address* is the logical address the machine was handed, usually by DHCP. It can change any time you move networks.
+* The *MAC address* is the 48-bit physical address burned into the network card. It only matters on the local network segment, and it's one of those things I don't post online, so it's left out here.
+* The *subnet mask* says which part of the IP address is the network and which part is the host. Mine was `255.255.252.0`, which is a `/22`. That's a bit unusual compared to the `/24` you see on most home networks, and it means the network has room for 1,022 hosts instead of 254.
+
+The lab also mentioned that every later lab builds on these numbers, which turned out to be true. They come back in the binary conversion lab.
+
+== Lab 2: ping and tracert
+
+Lab 2 moved on to `ping` and `tracert`.
+
+`ping` sends ICMP echo requests and times how long the replies take. The interesting part was running it with different payload sizes using Windows' `-l` flag:
+
+[source]
+----
+ping www.yahoo.com
+ping www.yahoo.com -l 1500
+ping www.yahoo.com -l 1
+----
+
+All three came back within a millisecond or two of each other (low 50s). That surprised me a little at first, since a 1500-byte payload is actually bigger than a standard Ethernet MTU once you add the IP and ICMP headers, so that packet has to be fragmented. On a fast connection the extra data barely moves the needle though. Most of that round-trip time is distance and the number of routers in the way, not the size of the packet.
+
+`tracert` (`traceroute` on Linux) shows those routers. It works by sending packets with a TTL of 1, then 2, then 3, and so on. Each router decrements the TTL, and the one that drops it to zero sends back an ICMP "time exceeded" message, which reveals its address. My trace to `www.google.com` took 19 hops. The first couple were inside my local network, then it went out through the Utah Education Network and Internet2 before handing off to Google's network. One hop showed up as a `*`, which just means that router didn't answer in time. Plenty of routers are configured to ignore or rate-limit these probes, so a single `*` in the middle of a trace that still finishes isn't a problem.
+
+== Lab 3: Inside vs. outside
+
+Lab 3 compared the default gateway from `ipconfig` with the address a site like whatismyip.com sees. They're different, and that's the whole point of the lab. My machine has a private address, and the router uses NAT to translate it to a single public address on the way out. Every device behind that router shows up to the internet as the same public IP.
+
+The second half was checking link speed. My NIC reported *1 Gbps full duplex*, meaning it can send and receive at a gigabit at the same time. Then a speed test to see what the internet connection actually gives you:
+
+.speed test results (public IP removed)
+image::/post/media/data-communications-networking-labs-1-3-ipconfig-ping-tracert/speedtest.png[speed test results]
+
+Roughly 500 Mbps down and 940 Mbps up, which is a bit backwards from what you'd expect at home. Upload being almost exactly gigabit speed makes sense, since that's the ceiling of the NIC itself.

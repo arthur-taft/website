@@ -1,0 +1,50 @@
+= Database Design and Management Labs 1-2: Entity-Relationship Diagrams in Dia
+:date: 2025-05-29
+:summary: Reading and then designing ER diagrams in Dia, from strong and weak entities to cardinality and participation constraints
+:series: Database Design and Management
+:tags: databases
+
+In the summer of 2025 I took Database Design and Management. The first two labs were all about entity-relationship (ER) diagrams, the blueprint you draw before a single table exists. Both labs ran in a virtual workstation using Dia, a free diagramming tool with an ER shape set built in.
+
+== The notation
+
+Most of these labs comes down to reading the shapes, so here's the short version:
+
+* *Rectangles* are entities (things you store data about). A *double rectangle* is a weak entity, which can't be identified on its own.
+* *Ovals* are attributes. An underlined attribute is a key, a double oval is multi-valued (a person can have several phone numbers), a dashed oval is derived (calculated from other data, like an age from a birth date), and an oval with its own ovals hanging off it is composite (an address made of a city and a country).
+* *Diamonds* are relationships, and a *double diamond* is the identifying relationship that ties a weak entity to its owner.
+* The *1*, *n*, and *m* labels are the cardinality, and a *double line* means total participation: every instance of that entity has to take part in the relationship.
+
+== Lab 1: Interpreting ER diagrams
+
+Lab 1 built up a small Student and Course diagram piece by piece, then had me analyze a bigger diagram for a store with branches, employees, and items.
+
+The big idea in this lab is the weak entity. A Branch only exists as part of a Store, so it doesn't have a key of its own. It has a partial key (the branch number), and a branch is only uniquely identified by combining that with the store's key. That's the pattern any time you have "the third line item on order 1042" or "branch 2 of store 17".
+
+The lab also had a *ternary* relationship, one that connects three entities at once. Those are worth recognizing because they can't always be broken down into three binary relationships without losing information.
+
+The challenge section was building a diagram for a catering business from scratch:
+
+.my catering ER diagram
+image::/post/media/database-design-labs-1-2-er-diagrams/catering-erd.png[catering ER diagram]
+
+== Lab 2: Designing from a description
+
+Lab 2 flipped things around. Instead of reading a diagram, I got a written description of a race track and had to turn it into one. The process went:
+
+. Pull out the *nouns* that need data stored about them: horses, barns, people, owners, trainers, jockeys, race schedules, races, and entries.
+. Pick *attributes* for each one, and choose a primary key.
+. Find the *relationships* between them and work out their cardinality and participation.
+. Spot the *weak entities*. A race only exists within a schedule, and an entry only exists within a race.
+
+A few design decisions stand out. Owners, trainers, and jockeys are all people with names, addresses, and phone numbers, so they became specializations of a *Person* entity through *IsA* relationships instead of three copies of the same attributes. Horses have parents that are also horses, so there are two self-referencing relationships, Sire and Dam. And an owner can own many horses while a horse can have many owners, so Owns is a many-to-many relationship that carries its own attribute, the percentage owned.
+
+.the finished race track ER diagram
+image::/post/media/database-design-labs-1-2-er-diagrams/racetrack-erd.png[race track ER diagram]
+
+When the description doesn't say what a cardinality should be, you have to make an assumption and write it down in plain English that the end user can confirm. For example, I assumed one barn can stable many horses and one jockey can ride in many entries.
+
+The last part was applying well-formedness rules to an interior design scenario: every strong entity needs a key, every relationship needs cardinality constraints, and every weak entity needs an owner and an identifying relationship.
+
+.the finished interior design ER diagram
+image::/post/media/database-design-labs-1-2-er-diagrams/interior-erd.png[interior design ER diagram]

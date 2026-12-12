@@ -12,17 +12,39 @@ TEMPLATES := templates
 DEPLOY_DIR := /var/www/arthurtaft.net/
 
 ASCIIDOCTOR := bundle exec asciidoctor
-ADOC_FLAGS  := -T $(TEMPLATES) -E slim --failure-level=WARN \
-               -a site-name=arthurtaft.net \
-               -a site-url=https://arthurtaft.net \
+BASE_FLAGS  := -T $(TEMPLATES) -E slim --failure-level=WARN \
                -a source-url=https://github.com/arthur-taft/website \
                -a author='arthur taft' \
                -a showtitle@
+ADOC_FLAGS  := $(BASE_FLAGS) \
+               -a site-name=arthurtaft.net \
+               -a site-url=https://arthurtaft.net
 
 # extra attributes applied only to blog posts
 POST_FLAGS := -a content-id=article-content -a paragraph-role= \
               -a heading-offset=1 -a h2-role=article-header -a h3-role=article-subheading \
               -a posts-json=$(SITE)/blog/posts/posts.json
+
+# ---- writeups site (writeups.arthurtaft.net) -----------------------------
+# class writeups are built from their own content and static folders, with
+# the same templates, styles and blog.js as the main site
+
+W_SITE    := site-writeups
+W_CONTENT := content-writeups
+W_STATIC  := static-writeups
+
+W_DEPLOY_DIR := /var/www/writeups.arthurtaft.net/
+
+W_FLAGS      := $(BASE_FLAGS) \
+                -a site-name=writeups.arthurtaft.net \
+                -a site-url=https://writeups.arthurtaft.net \
+                -a nav=writeups -a list-path=/
+W_POST_FLAGS := -a content-id=article-content -a paragraph-role= \
+                -a heading-offset=1 -a h2-role=article-header -a h3-role=article-subheading \
+                -a posts-json=$(W_SITE)/post/posts.json
+
+# nginx 301s from the old arthurtaft.net/blog/post/<slug>/ urls
+REDIRECTS := nginx/writeups-redirects.conf
 
 # ---- sources -------------------------------------------------------------
 PAGE_SRC  := $(filter-out $(CONTENT)/index.adoc,$(wildcard $(CONTENT)/*.adoc))
@@ -32,6 +54,11 @@ RESUME_SRC := vendor/resume/arthur-taft-resume-public.adoc
 ASSETS    := $(shell find $(STATIC) -type f -not -name '.gitkeep')
 TPL       := $(shell find $(TEMPLATES) -type f)
 
+W_POST_SRC := $(wildcard $(W_CONTENT)/posts/*.adoc)
+W_ASSETS   := $(shell find $(W_STATIC) -type f -not -name '.gitkeep')
+# files the writeups site borrows from the main site's static folder
+W_SHARED   := $(wildcard $(STATIC)/styles/*) $(STATIC)/scripts/blog.js $(STATIC)/media/favicon.ico
+
 # ---- targets -------------------------------------------------------------
 PAGES  := $(patsubst $(CONTENT)/%.adoc,$(SITE)/%/index.html,$(PAGE_SRC))
 POSTS  := $(patsubst $(CONTENT)/posts/%.adoc,$(SITE)/blog/post/%/index.html,$(POST_SRC))
@@ -40,9 +67,18 @@ COPIED := $(patsubst $(STATIC)/%,$(SITE)/%,$(ASSETS))
 INDEX  := $(SITE)/index.html
 JSON   := $(SITE)/blog/posts/posts.json
 
+W_INDEX  := $(W_SITE)/index.html
+W_POSTS  := $(patsubst $(W_CONTENT)/posts/%.adoc,$(W_SITE)/post/%/index.html,$(W_POST_SRC))
+W_COPIED := $(patsubst $(W_STATIC)/%,$(W_SITE)/%,$(W_ASSETS)) \
+            $(patsubst $(STATIC)/%,$(W_SITE)/%,$(W_SHARED))
+W_JSON   := $(W_SITE)/post/posts.json
+
 .PHONY: help
 help:
 	@echo 'make build		default target, builds site into ./site'
+	@echo 'make writeups		builds writeups.arthurtaft.net into ./site-writeups'
+	@echo 'make redirects		regenerates nginx/writeups-redirects.conf'
+	@echo 'make deploy-writeups	deploy writeups site'
 	@echo 'make serve		serve site locally using simple python webserver'
 	@echo 'make deploy		deploy site'
 	@echo 'make test		build and serve site'
@@ -52,6 +88,16 @@ help:
 
 .PHONY: build
 build: $(INDEX) $(PAGES) $(POSTS) $(RAW) $(COPIED) $(JSON) $(SITE)/resume/index.html
+
+.PHONY: writeups
+writeups: $(W_INDEX) $(W_POSTS) $(W_COPIED) $(W_JSON)
+
+.PHONY: redirects
+redirects: $(REDIRECTS)
+
+$(REDIRECTS): $(W_POST_SRC) tools/gen-nginx-redirects.py
+	@mkdir -p $(@D)
+	python3 tools/gen-nginx-redirects.py $(W_CONTENT)/posts $(W_STATIC)/post/media > $@
 
 # resume lives in its own repo, checked out at vendor/resume
 $(RESUME_SRC):
@@ -97,17 +143,42 @@ $(JSON): $(POST_SRC) tools/gen-posts-json.py
 	python3 tools/gen-posts-json.py $(CONTENT)/posts > $@.tmp
 	@if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
 
+# ---- writeups site rules --------------------------------------------------
+
+$(W_INDEX): $(W_CONTENT)/index.adoc $(TPL)
+	@mkdir -p $(@D)
+	$(ASCIIDOCTOR) $(W_FLAGS) -a page-path=/ -o $@ $<
+
+# writeups -> /post/<slug>/index.html
+$(W_SITE)/post/%/index.html: $(W_CONTENT)/posts/%.adoc $(TPL) $(W_JSON)
+	@mkdir -p $(@D)
+	$(ASCIIDOCTOR) $(W_FLAGS) $(W_POST_FLAGS) -a page-path=/post/$*/ -o $@ $<
+
+$(W_JSON): $(W_POST_SRC) tools/gen-posts-json.py
+	@mkdir -p $(@D)
+	python3 tools/gen-posts-json.py $(W_CONTENT)/posts /post/ > $@.tmp
+	@if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
+
+$(W_SITE)/%: $(W_STATIC)/%
+	@mkdir -p $(@D)
+	cp $< $@
+
+$(W_SITE)/%: $(STATIC)/%
+	@mkdir -p $(@D)
+	cp $< $@
+
 .PHONY: all
 all:
 	$(MAKE) rebuild
 	$(MAKE) deploy
+	$(MAKE) deploy-writeups
 
 # full rebuild -- use this after deleting or renaming a post, since an
 # incremental build leaves the old output directory behind
 .PHONY: rebuild
 rebuild:
 	$(MAKE) clean
-	$(MAKE) build
+	$(MAKE) build writeups redirects
 
 .PHONY: test
 test: build serve
@@ -118,8 +189,12 @@ serve:
 
 .PHONY: clean
 clean:
-	rm -rf $(SITE)
+	rm -rf $(SITE) $(W_SITE)
 
 .PHONY: deploy
 deploy: build
 	rsync -avh --delete ./$(SITE)/ $(DEPLOY_DIR)
+
+.PHONY: deploy-writeups
+deploy-writeups: writeups
+	rsync -avh --delete ./$(W_SITE)/ $(W_DEPLOY_DIR)

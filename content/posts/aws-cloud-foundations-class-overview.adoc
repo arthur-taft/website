@@ -1,0 +1,20 @@
+= AWS Cloud Foundations: Class Overview
+:date: 2026-10-11
+:summary: An overview of the AWS Academy Cloud Foundations labs from CYBR 3900, plus my first homework, and links to all of my writeups for them
+:tags: coursework
+
+This semester I took CYBR 3900 (Virtualization and Cloud Security), which used the labs from AWS Academy Cloud Foundations and Cloud Security Foundations. This post covers the Cloud Foundations half, which is the AWS building blocks: VPCs and subnets, EC2, EBS, and RDS.
+
+The guided labs were followed by the first homework for the class, which had me build a VPC, an EC2 web server, and an EBS volume and snapshot again from scratch, without step-by-step instructions. Since it's the same material, it's grouped in with these labs.
+
+== The writeups
+
+I wrote up 5 assignments from this class. They live on my writeups site, link:https://writeups.arthurtaft.net/[writeups.arthurtaft.net], along with the rest of my coursework. Here they are in order:
+
+link:https://writeups.arthurtaft.net/post/aws-cloud-foundations-lab-2-vpc-web-server/[Lab 2: Building a VPC and Launching a Web Server]:: Building a two-AZ VPC with public and private subnets, a NAT gateway, and a security group, then launching a web server into it.
+link:https://writeups.arthurtaft.net/post/aws-cloud-foundations-lab-3-ec2/[Lab 3: Introduction to Amazon EC2]:: Launching, monitoring, resizing, and protecting an EC2 instance running a simple web server.
+link:https://writeups.arthurtaft.net/post/aws-cloud-foundations-lab-4-ebs/[Lab 4: Working with EBS]:: Creating, attaching, formatting, and mounting an EBS volume, then backing it up with a snapshot and restoring a deleted file from it.
+link:https://writeups.arthurtaft.net/post/aws-cloud-foundations-lab-5-database-server/[Lab 5: Building a Database Server]:: Launching a Multi-AZ MySQL database with Amazon RDS in private subnets and connecting a web app to it.
+link:https://writeups.arthurtaft.net/post/cybr-3900-homework-1-aws-web-server/[CYBR 3900 Homework 1: A Public Web Server on AWS]:: Building a VPC, public subnet, security group, EC2 web server, and EBS volume and snapshot from scratch in the AWS Academy Sandbox, plus notes on the AWS basics behind them.
+
+You can also see the whole class as one list, with tags and search, on the link:https://writeups.arthurtaft.net/#aws-cloud-foundations[writeups site].

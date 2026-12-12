@@ -1,0 +1,120 @@
+= CYBR 3900 Homework 1: A Public Web Server on AWS
+:date: 2026-10-11
+:summary: Building a VPC, public subnet, security group, EC2 web server, and EBS volume and snapshot from scratch in the AWS Academy Sandbox, plus notes on the AWS basics behind them
+:series: AWS Cloud Foundations
+:tags: aws, networking, web, storage
+
+The first homework for CYBR 3900 (Virtualization and Cloud Security) came after the first few guided AWS Academy labs, like link:/post/aws-cloud-foundations-lab-2-vpc-web-server/[building a VPC] and link:/post/aws-cloud-foundations-lab-3-ec2/[launching EC2 instances]. The scenario: a small company, RedRock Solutions, is moving a public website from an on-premises server to AWS. The homework had written questions on the AWS basics, a troubleshooting section, and a hands-on part in the AWS Academy Sandbox. Unlike the guided labs, the hands-on part only gave the required outcomes, not click-by-click steps, and it didn't allow screenshots from the labs as evidence. So this time I actually have screenshots.
+
+== Part III: building it
+
+I'll start with the hands-on part, since it's the fun one.
+
+=== The VPC
+
+The requirements were a VPC with `10.20.0.0/16`, a public subnet with `10.20.1.0/24`, an internet gateway, and a route sending internet-bound traffic to it. I used the "VPC and more" wizard with the name prefix `arthurtaft-HW1-VPC`, which builds the VPC, subnets, route tables, and internet gateway together.
+
+.the vpc wizard with 10.20.0.0/16 in one AZ
+image::/post/media/cybr-3900-homework-1-aws-web-server/vpc-wizard.png[the vpc wizard with 10.20.0.0/16 in one AZ]
+
+I set the public subnet to `10.20.1.0/24` and left NAT gateways at *None*. The wizard also added a private subnet (`10.20.128.0/20`) that the homework didn't need, but it's a good placeholder for the "future private backend systems" in the scenario. Without a NAT gateway, though, anything in it couldn't reach the internet at all.
+
+.subnet CIDRs, no NAT gateway, and the internet gateway on the public route table
+image::/post/media/cybr-3900-homework-1-aws-web-server/vpc-subnets.png[subnet CIDRs, no NAT gateway, and the internet gateway on the public route table]
+
+The preview on the right shows the important part: the public route table is the one connected to `arthurtaft-HW1-VPC-igw`. That's the `0.0.0.0/0 -> internet gateway` route that makes the subnet public.
+
+=== The security group
+
+The security group, `HW1 Web Server Access`, has one inbound rule, HTTP on TCP 80 from `0.0.0.0/0`, and specifically no "all traffic" rule.
+
+.a single inbound HTTP rule
+image::/post/media/cybr-3900-homework-1-aws-web-server/security-group.png[a single inbound HTTP rule]
+
+=== The web server
+
+Next was `arthurtaft-HW1-Web`, a `t3.micro` Amazon Linux instance in the public subnet with an auto-assigned public IPv4 address. The homework provided the user data:
+
+[source,bash]
+----
+#!/bin/bash
+dnf install -y httpd
+systemctl enable httpd
+systemctl start httpd
+echo '<html><body><h1>CYBR 3900 - Homework 1 - arthurtaft</h1></body></html>' > /var/www/html/index.html
+----
+
+.the instance running in the public subnet with a public IP
+image::/post/media/cybr-3900-homework-1-aws-web-server/instance-summary.png[the instance running in the public subnet with a public IP]
+
+Loading the public IP in a browser brought up the page:
+
+.the personalized page loading over plain http
+image::/post/media/cybr-3900-homework-1-aws-web-server/webpage.png[the personalized page loading over plain http]
+
+Three things all have to be right for that page to load:
+
+* *The route table* has to send `0.0.0.0/0` to the internet gateway, or the replies have no way back out to the internet.
+* *The public IPv4 address* gives internet clients something to connect to. The instance's private `10.20.1.x` address isn't routable on the internet, and the internet gateway translates between the two.
+* *The security group* has to allow TCP 80 inbound. With no inbound rules, every request is silently dropped, even though Apache is running fine.
+
+Breaking any one of them kills the site, which was the point of the Part IV reflection question too.
+
+=== The EBS volume and snapshot
+
+The last piece was a 10 GiB gp3 volume called `arthurtaft-HW1-Data`, created in the *same Availability Zone* as the instance (`us-east-1a`) and attached to it as `/dev/sdb`.
+
+.the data volume attached to the web server
+image::/post/media/cybr-3900-homework-1-aws-web-server/data-volume.png[the data volume attached to the web server]
+
+Then I took a snapshot of it:
+
+.the snapshot finishing up
+image::/post/media/cybr-3900-homework-1-aws-web-server/snapshot.png[the snapshot finishing up]
+
+Attaching a volume doesn't make it usable yet. On a real server, you'd still need to create a filesystem on it and mount it inside the OS.
+
+== Part I: architecture notes
+
+*Why move to the cloud?* RedRock was buying servers sized for peak load that mostly sat idle. With pay-as-you-go, you pay for what you run, when you run it, instead of a big up-front hardware purchase. It also means you can scale up for busy periods and back down afterwards, rather than paying for peak capacity all year.
+
+*Regions vs. Availability Zones.* A Region is a geographic area (like `us-east-1` in Northern Virginia). Each Region contains multiple Availability Zones, which are separate data centers (or groups of them) with their own power and networking, connected to each other with fast, low-latency links. To survive a single data-center failure, you spread redundant resources across *AZs within the same Region*.
+
+*Public vs. private subnets.* The web server goes in a public subnet and the database goes in a private subnet. The *internet gateway* is what connects the VPC to the internet, both ways, for instances with public IPs in subnets that route to it. A *NAT gateway* lives in a public subnet and lets instances in a private subnet start *outbound* connections to the internet (for things like updates), while nothing on the internet can start a connection back in. Traffic between the web server and the database never touches either gateway, since it stays inside the VPC on the `local` route.
+
+*Route tables and `0.0.0.0/0`.* In a VPC using `10.20.0.0/16`, the route table with `0.0.0.0/0 -> internet gateway` belongs to the public subnet, and the one with `0.0.0.0/0 -> NAT gateway` belongs to the private subnet. `0.0.0.0/0` is the *default route*: it matches every IPv4 destination, but since the most specific route always wins, in practice it catches all the traffic that isn't headed somewhere inside the VPC.
+
+*AMIs vs. instance types.* The AMI is the template for the instance's disk: the OS and whatever software is pre-installed. The instance type is the virtual hardware: vCPUs, memory, and network performance. You might resize later if the site outgrows a small instance type (or, going the other way, to save money on an oversized one), which just needs a stop, a type change, and a start.
+
+*EBS volumes vs. snapshots.* An *EBS volume* is the persistent block storage attached to an instance, like a virtual hard drive that survives stops and starts. An *EBS snapshot* is a point-in-time backup of a volume, stored in S3 behind the scenes, and you can create new volumes from it. Snapshots are incremental, so after the first one, each new snapshot only stores the blocks that changed.
+
+== Part II: troubleshooting notes
+
+*Running, healthy, but unreachable.* If an instance passes both status checks, Apache is running, and it has a public IP, but the site won't load, the security group is the first place to look. With no inbound rules, everything is denied. The fix is an inbound rule for HTTP, TCP 80, from `0.0.0.0/0`.
+
+*Public subnet but no public IP.* A route to an internet gateway isn't enough on its own. Without a public IPv4 address, there's nothing on the internet that maps to the instance, so internet users have no address to connect to.
+
+*Stopping and starting.* Across a stop/start cycle of an EBS-backed instance:
+
+[cols="1,2"]
+|===
+|Thing |What happens
+
+|Auto-assigned public IPv4 |Released, and a new one is assigned on start (use an Elastic IP to keep one)
+|Private IPv4 |Stays the same
+|EBS data |Kept
+|EC2 compute charges |Stop while the instance is stopped
+|EBS storage charges |Continue, since the volume still exists
+|===
+
+*Volume won't attach.* EBS volumes live in a single Availability Zone and can only attach to instances in that same AZ. A volume in `us-east-1b` can't attach to an instance in `us-east-1a`. The fix is to snapshot it and create a new volume from the snapshot in `us-east-1a` (or just create the volume in the right AZ to begin with).
+
+*Recovering a deleted file.* If a snapshot was taken at 9:00 and a file was deleted at 11:00, create a new volume from the 9:00 snapshot, attach it to the instance as a second disk, mount it, copy the file back to the original volume, and then detach and delete the temporary volume. That way, nothing written to the original volume after 9:00 gets lost.
+
+== Part IV: reflection
+
+The prototype is one instance in one AZ, so an AZ outage takes the whole site down. To reduce that dependence, I'd add a second public subnet in another AZ and run a second web server there. Snapshots are stored regionally, not per-AZ, so they can be used to create volumes in any AZ in the Region, which helps for rebuilding data in the second AZ. Getting traffic to fail over between the two servers automatically needs a load balancer, which came later in the course.
+
+== Takeaways
+
+This homework was a good check on whether the guided labs had actually stuck, since I had to build the same kind of network without step-by-step instructions. The biggest thing it reinforced is how many separate pieces have to line up for a "simple" public web server: a VPC, a subnet, an internet gateway, a route, a public IP, and a security group rule. Most AWS connectivity problems come down to one of those being missing.

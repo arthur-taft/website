@@ -1,0 +1,69 @@
+= Practical Cryptography Homework 6: A WireGuard VPN for My Homelab
+:date: 2026-11-23
+:summary: Setting up a WireGuard server with peers for my phone and laptop, and how its keys and AllowedIPs fit together
+:series: Practical Cryptography
+:tags: encryption, vpn, networking, linux
+
+The last homework for Practical Cryptography had the most open-ended instructions of the semester: set up a VPN that you'll actually keep using. I used it to set up remote access to my homelab, with WireGuard.
+
+== Why WireGuard
+
+WireGuard is a lot simpler than older VPNs like OpenVPN or IPsec. There's no menu of cipher suites to configure, because it uses one fixed set of modern primitives: Curve25519 for key exchange, ChaCha20-Poly1305 for encryption, and BLAKE2s for hashing. If one of them ever breaks, the fix is a new version of the protocol, not a config change on every server. Having seen how much of link:/post/practical-cryptography-homework-3-https-server/[TLS] is about negotiating what to use, that's a nice change.
+
+Every peer, including the server, is identified by a Curve25519 keypair. There are no usernames, passwords, or certificates. A peer is allowed in if its public key is in the server's config.
+
+It's also quiet. WireGuard doesn't respond at all to packets that aren't from a known key, so to a port scanner, the server looks like nothing is listening.
+
+== The server
+
+Here's the server side, running on my homelab:
+
+.the wireguard server config
+image::/post/media/practical-cryptography-homework-6-wireguard-vpn/server.png[the wireguard server config]
+
+* The VPN gets its own subnet, `10.254.40.0/24`, with the server at `.1`.
+* The private key never leaves the server, and the UI doesn't even show it.
+* Masquerade (NAT) on the main interface lets VPN clients reach the rest of my home network.
+* The MTU is set to 1280. WireGuard adds its own headers to every packet, so the tunnel's MTU has to be smaller than the network it runs over, and 1280 is a safe value that works over just about any connection.
+
+(I've hidden the listen port, since there's no reason to advertise it.)
+
+== The peers
+
+I set up two peers, my phone and my laptop, each with its own address:
+
+.the two peers
+image::/post/media/practical-cryptography-homework-6-wireguard-vpn/peers.png[the two peers]
+
+Each peer has its own keypair, so if I lose my phone, I delete that one peer and the laptop keeps working.
+
+Here's the exported config for my phone:
+
+.the phone's config
+image::/post/media/practical-cryptography-homework-6-wireguard-vpn/phone-config.png[the phone's config]
+
+The `[Interface]` section is the phone itself: its private key (hidden, obviously), its VPN address, and the DNS server to use. The `[Peer]` section is the server: its public key and its endpoint (also hidden).
+
+The interesting line is `AllowedIPs`. WireGuard calls this "cryptokey routing": on the way out, it decides which traffic goes into the tunnel, and on the way in, it decides which source addresses that peer's key is allowed to use. Mine is set to the VPN subnet and my home LAN, `192.168.40.0/24`. That makes it a split tunnel: only traffic for my homelab goes through the VPN, and everything else goes out over whatever network I'm on, like normal. Setting it to `0.0.0.0/0` would send everything through my home connection instead.
+
+`PersistentKeepalive = 25` sends a small packet every 25 seconds, so the NAT on a phone carrier or a coffee shop's router doesn't forget about the connection while it's idle.
+
+One thing I'd change: the server's UI generated the peers' private keys and put them in the exported configs. That's convenient, but it means each private key existed somewhere other than the device it belongs to. The better way is to generate the keypair on the device itself and only give the server the public key.
+
+== Connected
+
+Here's the tunnel up on my phone:
+
+.wireguard active on my phone
+image::/post/media/practical-cryptography-homework-6-wireguard-vpn/phone-active.png[wireguard active on my phone]
+
+And on my laptop, with `wg show`:
+
+.wg show on my laptop
+image::/post/media/practical-cryptography-homework-6-wireguard-vpn/laptop-wg-show.png[wg show on my laptop]
+
+The "latest handshake" line is the easiest way to tell it's working. WireGuard does a fresh handshake every couple of minutes while traffic is flowing, which gives it new session keys regularly. Even if a session key leaked somehow, it would only expose a few minutes of traffic.
+
+== Wrapping up the class
+
+That's the end of Practical Cryptography. Looking back at the six homeworks, the same pieces kept showing up: random passwords and keys from link:/post/practical-cryptography-homework-1-password-entropy/[Homework 1], block cipher modes from link:/post/practical-cryptography-homework-2-aes-modes/[Homework 2], and public key cryptography in TLS, PGP, SSH, and now WireGuard. And unlike most homework, this one is still running: I use it to get into my homelab from anywhere.

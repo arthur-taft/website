@@ -1,0 +1,23 @@
+= Data Communications and Networking: Class Overview
+:date: 2025-04-20
+:summary: An overview of Data Communications and Networking, my first real networking class, and links to all of my writeups for it
+:tags: coursework
+
+Back in the spring of 2025 I took Data Communications and Networking, my first real networking class. I wrote these up after the fact, going back through my old coursework.
+
+The labs were short, but they were the commands I still reach for any time a network acts up: `ipconfig`, `ping`, `tracert`, the ARP table, and `nmap`. The homework was end-of-chapter questions, so instead of posting answers I wrote up the ideas worth keeping, from cabling and topologies to the OSI model, routing, and the cloud.
+
+The class ended with a final project designing a full network for a client who wanted a home office, LAN parties, and a game server, from the diagram down to the device configs.
+
+== The writeups
+
+I wrote up 6 assignments from this class. They live on my writeups site, link:https://writeups.arthurtaft.net/[writeups.arthurtaft.net], along with the rest of my coursework. Here they are in order:
+
+link:https://writeups.arthurtaft.net/post/data-communications-networking-labs-1-3-ipconfig-ping-tracert/[Labs 1-3: ipconfig, ping, and tracert]:: Looking up my own addressing info, poking at latency with ping, and following a packet to Google with tracert.
+link:https://writeups.arthurtaft.net/post/data-communications-networking-homework-1-5-fundamentals/[Homework 1-5: The Fundamentals]:: Notes on networking basics, devices, topologies, cabling, and the TCP/IP suite from the first five chapter homeworks.
+link:https://writeups.arthurtaft.net/post/data-communications-networking-labs-6-7-binary-arp-nmap/[Labs 6-7: Binary, ARP, and nmap]:: Converting addresses to binary, reading the ARP table, and scanning my own machine with nmap.
+link:https://writeups.arthurtaft.net/post/data-communications-networking-homework-6-10-addressing-osi-wan/[Homework 6-10: Addressing, OSI, Routing, and the Cloud]:: Notes on IP addressing, the OSI model, switching and routing, network security, WANs, and cloud computing.
+link:https://writeups.arthurtaft.net/post/data-communications-networking-homework-12-14-and-email-tracing/[Homework 12-14 and Lab 13: Operating Systems, IoT, Troubleshooting, and Email Tracing]:: Notes from the last few chapters on network operating systems, IoT, and troubleshooting, plus tracing an email back to its server.
+link:https://writeups.arthurtaft.net/post/data-communications-networking-final-project-home-network-upgrade/[Final Project: Designing an Enthusiast Home Network]:: Designing a home network for a client who wants an office, LAN parties, and a game server, from the diagram down to device configs.
+
+You can also see the whole class as one list, with tags and search, on the link:https://writeups.arthurtaft.net/#data-communications-and-networking[writeups site].

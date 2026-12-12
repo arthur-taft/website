@@ -1,0 +1,18 @@
+= Object-Oriented Programming: Class Overview
+:date: 2024-12-11
+:summary: An overview of Object-Oriented Programming in Python, from a vending machine to design patterns, and links to all of my writeups for it
+:tags: coursework
+
+In the fall of 2024 I took Object-Oriented Programming, which was taught in Python. I wrote these up after the fact, going back through my old coursework.
+
+The class started by writing the same terminal vending machine twice, once with plain functions and once with classes, which is a pretty good way to see what objects actually buy you. From there it moved into design patterns and unit testing, and it ended with a report on the adapter pattern.
+
+== The writeups
+
+I wrote up 3 assignments from this class. They live on my writeups site, link:https://writeups.arthurtaft.net/[writeups.arthurtaft.net], along with the rest of my coursework. Here they are in order:
+
+link:https://writeups.arthurtaft.net/post/object-oriented-programming-assignments-1-2-vending-machine/[Assignments 1-2: Refactoring a Vending Machine into Classes]:: Writing a terminal vending machine in Python with functions and tuples, then rebuilding it around a VendingMachine class and an Item class.
+link:https://writeups.arthurtaft.net/post/object-oriented-programming-assignments-4-5-factory-and-unit-tests/[Assignments 4-5: A Car Factory and Unit Testing a Point Class]:: Using the factory pattern to build vehicles by manufacturer, then writing a Point class and testing it with unittest.
+link:https://writeups.arthurtaft.net/post/object-oriented-programming-final-report-adapter-pattern/[Final Report: The Adapter Pattern]:: My final report on the adapter pattern, comparing object adapters and class adapters with small Python examples.
+
+You can also see the whole class as one list, with tags and search, on the link:https://writeups.arthurtaft.net/#object-oriented-programming[writeups site].

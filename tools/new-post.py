@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Scaffold a new blog post.
 
-Creates content/posts/<slug>.adoc and static/blog/posts/media/<slug>/.
+Creates content/posts/<slug>.adoc and static/blog/posts/media/<slug>/, or,
+for a class writeup, content-writeups/posts/<slug>.adoc and
+static-writeups/post/media/<slug>/ (built by 'make writeups').
 Nothing else needs touching: the Makefile picks the post up by wildcard and
 posts.json is regenerated from the document header at build time.
 
@@ -36,8 +38,18 @@ def main():
         return 1
 
     slug = re.sub(r"[^\w-]", "", title.lower().replace(" ", "-"))
-    adoc = BASE / "content" / "posts" / f"{slug}.adoc"
-    media = BASE / "static" / "blog" / "posts" / "media" / slug
+    writeup = input("Class writeup for writeups.arthurtaft.net? [y/N]: ").strip().lower() == "y"
+
+    if writeup:
+        adoc = BASE / "content-writeups" / "posts" / f"{slug}.adoc"
+        media = BASE / "static-writeups" / "post" / "media" / slug
+        media_url = f"/post/media/{slug}"
+        target = "make writeups"
+    else:
+        adoc = BASE / "content" / "posts" / f"{slug}.adoc"
+        media = BASE / "static" / "blog" / "posts" / "media" / slug
+        media_url = f"/blog/posts/media/{slug}"
+        target = "make build"
 
     if adoc.exists():
         print(f"{adoc} already exists.", file=sys.stderr)
@@ -54,8 +66,8 @@ def main():
     print(f"- {adoc.relative_to(BASE)}")
     print(f"- {media.relative_to(BASE)}/")
     print("\nDrop images in that media directory and reference them as:")
-    print(f"  image::/blog/posts/media/{slug}/example.png[alt text]")
-    print("\nThen run 'make build'. No Makefile edits needed.")
+    print(f"  image::{media_url}/example.png[alt text]")
+    print(f"\nThen run '{target}'. No Makefile edits needed.")
     return 0
 
 

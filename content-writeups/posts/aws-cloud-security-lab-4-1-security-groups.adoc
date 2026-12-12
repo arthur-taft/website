@@ -1,0 +1,103 @@
+= AWS Cloud Security Foundations Lab 4.1: Securing VPC Resources with Security Groups
+:date: 2026-11-25
+:summary: Locking down a private app server with security group rules, security group references, network ACLs, a bastion host, and Session Manager
+:series: AWS Cloud Security Foundations
+:tags: aws, networking, access-control
+
+Lab 4.1 of Cloud Security Foundations is all about controlling traffic inside a VPC. It starts with an app server that's more open than it should be and tightens it step by step, first with security groups, then a network ACL, and finally by changing how you get a shell on it at all.
+
+No screenshots for this one either, so it's notes.
+
+== The setup
+
+The lab environment comes with `LabVPC` (`10.0.0.0/16`) and three instances:
+
+[cols="1,1,1"]
+|===
+|Instance |Subnet |Security group
+
+|`AppServer` |`PrivateSubnet` (no public IP) |`AppServerSG`
+|`ProxyServer1` |`PublicSubnetA` |`ProxySG`
+|`ProxyServer2` |`PublicSubnetB` |`ProxySG2`
+|===
+
+The proxy servers forward any HTTP traffic they get to the app server's website, so you test access by loading each proxy's public IP in a browser.
+
+== Looking at the subnets
+
+The first two tasks are just looking around. ``PrivateSubnet``’s route table sends `0.0.0.0/0` to a NAT gateway (which itself sits in `PublicSubnetA`), so the app server can reach out to the internet but nothing on the internet can reach it. The public subnets send `0.0.0.0/0` to an internet gateway. I also renamed the private route table from `changeme` to `Private`.
+
+`AppServerSG` started with an inbound rule allowing HTTP from `0.0.0.0/0`. It's in a private subnet, so the internet can't actually reach it directly, but it means *anything in the VPC* can. I also added an HTTP rule to `ProxySG2` so both proxies matched, and confirmed that the website loaded through both of them.
+
+== Restricting by IP address
+
+The first tightening step was changing the HTTP rule on `AppServerSG` from `0.0.0.0/0` to ``ProxyServer1``’s private IP with a `/32` (a single address). After that, the site still loaded through `ProxyServer1`, but `ProxyServer2` just hung until the browser timed out.
+
+That works, but it doesn't scale. Every new proxy would need its own hardcoded IP in the rule, and if a proxy gets replaced and comes back with a different IP, it breaks.
+
+== Restricting by security group
+
+The better way is to use a *security group as the source* of a rule. I changed ``AppServerSG``’s HTTP rule to allow traffic from `ProxySG`, then moved `ProxyServer2` from `ProxySG2` into `ProxySG`.
+
+[cols="1,1,1"]
+|===
+|Type |Port |Source
+
+|HTTP |80 |`ProxySG`
+|===
+
+Now both proxies could load the site again, but only because they both carry `ProxySG`. Any future proxy just needs that group attached and it automatically gets access, with no IPs anywhere. This is the same trick as the `DB Security Group` from link:/post/aws-cloud-foundations-lab-5-database-server/[Cloud Foundations Lab 5].
+
+== Network ACLs
+
+Security groups aren't the only firewall in a VPC. *Network ACLs* sit at the subnet level, and they work differently:
+
+[cols="1,1,1"]
+|===
+| |Security group |Network ACL
+
+|Applies to |Network interfaces (instances) |Whole subnets
+|Rules |Allow only |Allow and deny
+|State |Stateful |Stateless (return traffic needs its own rule)
+|Evaluation |All rules together |In order, lowest rule number first
+|===
+
+To see this, I added inbound rule `99` to the `LabVPC` network ACL to *deny* HTTP. The site immediately stopped loading through `ProxyServer1`, even though every security group in the path still allowed it. Traffic has to get past *both* the network ACL and the security group.
+
+Then I added rule `98` to *allow* HTTP, and the site came back. Network ACL rules are checked from the lowest number up, and the first match wins, so `98` allows the traffic before `99` ever gets a chance to deny it.
+
+== Bastion host and SSH
+
+Next was getting a shell on the app server, which has no public IP. The classic answer is a *bastion host* (or jump box): a hardened server in a public subnet that you SSH into first, then hop to the private server from there.
+
+For the lab, `ProxyServer2` was renamed to `Bastion` and given a new `BastionSG` that allows SSH from anywhere. I added a rule to `AppServerSG` allowing SSH only from the bastion's private IP (`/32`). Then, from the lab's terminal:
+
+[source,bash]
+----
+exec ssh-agent bash
+ssh-add ~/.ssh/labsuser.pem
+ssh -i ~/.ssh/labsuser.pem -A ec2-user@<BastionPublicIP>
+# now on the bastion
+ssh ec2-user@<AppServerPrivateIP>
+# now on the app server
+touch newfile.txt
+----
+
+The important part is `-A`, which turns on SSH *agent forwarding*. The private key never gets copied onto the bastion. Instead, when the bastion connects to the app server, the authentication request gets passed back through to the agent running on my original machine. If the bastion ever got compromised, there's no key sitting on it to steal.
+
+== Session Manager
+
+The last task does the same thing without any of that. AWS Systems Manager *Session Manager* lets you open a shell on an instance from the EC2 console, as long as the SSM agent is installed and the instance has an IAM role that allows it. No bastion, no SSH keys, and no inbound port 22 at all. The agent makes an *outbound* connection to the Systems Manager service (through the NAT gateway here), and the console session rides on that.
+
+From the Session Manager shell on `AppServer`, I edited the website:
+
+[source,bash]
+----
+sudo sed -i 's/instance!/instance! Session manager was used to edit this file./g' /var/www/html/index.html
+----
+
+and the change showed up when I reloaded the site through `ProxyServer1`.
+
+== Takeaways
+
+The progression in this lab was a good illustration of least privilege: start with "allow HTTP from anywhere", narrow it to one IP, then make it scalable with a security group reference. On top of that, network ACLs give you a second, subnet-wide layer that can *deny* traffic, which security groups can't do. And Session Manager is the one I'd actually want to use in practice, since the best way to secure port 22 is not to open it at all, and every session gets logged too.

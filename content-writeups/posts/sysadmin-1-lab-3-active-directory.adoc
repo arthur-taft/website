@@ -1,0 +1,186 @@
+= Sysadmin 1 Lab 3: Building an Active Directory Domain
+:date: 2026-10-04
+:summary: Standing up the rtsnetworking.local domain with a Windows 11 client, shared folders, Group Policy, and delegated permissions
+:series: Sysadmin 1
+:tags: windows, active-directory, access-control
+
+Lab 3 is where this class starts to feel like real sysadmin work. The goal is to stand up a domain controller for a new forest called `rtsnetworking.local`, join a Windows 11 client to it, and then use users, groups, Group Policy, and delegation to actually manage that client. Every lab after this one builds on this environment, so I wanted to get it right.
+
+This is also the first lab running on my actual lab environment: a FreeBSD box managed with link:https://sylve.io[Sylve^], which hosts all of the VMs from here on out.
+
+From this lab on, I also switched to running every server as Server Core. The lab handouts are written around Server Manager and the MMC consoles, so that meant translating each step into PowerShell (or `sconfig`). It's also why almost every screenshot below is command output.
+
+== The lab network
+
+The lab uses two machines on an internal network:
+
+* `RTS-DC1` at `192.168.1.250/24`: the domain controller (and DNS server)
+* `RTS-CLIENT1` at `192.168.1.251/24`: a Windows 11 Pro client that uses `RTS-DC1` for DNS
+
+The handout runs this on an isolated VirtualBox internal network with no default gateway at all. I built my version a little differently in Sylve:
+
+* A standard switch named `CYBR2650-AD`, not attached to any physical port, for the `192.168.1.0/24` network.
+* An SNAT rule so traffic from that network can reach the internet.
+* A firewall rule that blocks traffic from `CYBR2650-AD` to my home LAN.
+
+That means my machines ended up with a default gateway (`192.168.1.1`) and could reach the internet for things like downloads and updates, even though the handout says not to set that up. The firewall rule keeps the lab from being able to touch anything else on my network.
+
+== Building the client
+
+The first task was creating the Windows 11 Pro VM in Sylve. Windows 11 requires a TPM, so the VM needs TPM emulation turned on before setup will run. The edition matters too: Windows 11 Home can't join an on-prem Active Directory domain, so it has to be Pro.
+
+.rts-client1 vm with tpm emulation enabled
+image::/post/media/sysadmin-1-lab-3-active-directory/client-vm.png[rts-client1 vm with tpm emulation enabled]
+
+== Preparing both machines
+
+On the server, I renamed it to `RTS-DC1` and gave it its static address. DNS is left blank for now, because promoting the server to a domain controller sets up DNS on its own.
+
+.rts-dc1 hostname
+image::/post/media/sysadmin-1-lab-3-active-directory/dc-hostname.png[rts-dc1 hostname]
+
+.rts-dc1 static ip
+image::/post/media/sysadmin-1-lab-3-active-directory/dc-ip.png[rts-dc1 static ip]
+
+Then the same on the client, but with `192.168.1.250` as its DNS server. This is the single most important setting for the domain join later on: clients find domain controllers through DNS SRV records, so if the client isn't using the DC for DNS, the join won't work.
+
+.rts-client1 hostname
+image::/post/media/sysadmin-1-lab-3-active-directory/client-hostname.png[rts-client1 hostname]
+
+.rts-client1 ip and dns server
+image::/post/media/sysadmin-1-lab-3-active-directory/client-ip-dns.png[rts-client1 ip and dns server]
+
+Before installing anything, a quick ping confirmed the two machines could reach each other. The lab makes a point of checking this first so that network problems don't get confused with AD problems later.
+
+.client pinging the dc
+image::/post/media/sysadmin-1-lab-3-active-directory/ping.png[client pinging the dc]
+
+== Creating the forest
+
+Installing the AD DS role from PowerShell is a single command:
+
+[source,powershell]
+----
+Install-WindowsFeature -Name AD-Domain-Services -IncludeManagementTools
+----
+
+.ad ds role installed
+image::/post/media/sysadmin-1-lab-3-active-directory/install-adds.png[ad ds role installed]
+
+After promoting the server to a domain controller for a new forest, with the forest and domain functional levels both set to Windows Server 2025, the server rebooted, and I could log in as `RTSNETWORKING\Administrator`. `Get-ADForest` and `Get-ADDomain` confirmed the new forest, the 2025 functional levels, and the NetBIOS name `RTSNETWORKING`.
+
+.forest and domain details
+image::/post/media/sysadmin-1-lab-3-active-directory/forest-domain.png[forest and domain details]
+
+.the domain controller and default administrator account
+image::/post/media/sysadmin-1-lab-3-active-directory/default-objects.png[the domain controller and default administrator account]
+
+== Users, groups, and an OU
+
+Everything for this lab lives in one Organizational Unit, `CYBR2650`, so that it can be a single target for Group Policy and delegation later.
+
+.cybr2650 ou
+image::/post/media/sysadmin-1-lab-3-active-directory/ou-created.png[cybr2650 ou]
+
+Inside it, I created two users: my own account (`ataft`) and a `testuser` account that is intentionally left out of everything as the "unauthorized" user.
+
+.domain users in the cybr2650 ou
+image::/post/media/sysadmin-1-lab-3-active-directory/users-created.png[domain users in the cybr2650 ou]
+
+Then I created a global security group, `CYBR2650-Users`, and added only my account to it.
+
+.cybr2650-users group membership
+image::/post/media/sysadmin-1-lab-3-active-directory/group-members.png[cybr2650-users group membership]
+
+== Joining the client
+
+With DNS pointed at the DC, joining the client to `rtsnetworking.local` went smoothly. After a reboot, querying `Win32_ComputerSystem` showed the machine as a domain member.
+
+.rts-client1 joined to the domain
+image::/post/media/sysadmin-1-lab-3-active-directory/domain-joined.png[rts-client1 joined to the domain]
+
+Logging in as my domain user, `whoami` and `%logonserver%` confirmed that authentication was really going through `RTS-DC1`.
+
+.whoami and logon server
+image::/post/media/sysadmin-1-lab-3-active-directory/whoami-logonserver.png[whoami and logon server]
+
+Joining the domain automatically created a computer object in the default `Computers` container, which I then moved into the `CYBR2650` OU.
+
+.rts-client1 computer object
+image::/post/media/sysadmin-1-lab-3-active-directory/client-computer-object.png[rts-client1 computer object]
+
+.rts-client1 moved into the cybr2650 ou
+image::/post/media/sysadmin-1-lab-3-active-directory/client-moved.png[rts-client1 moved into the cybr2650 ou]
+
+== Controlling access with a group
+
+Next was creating a share on the DC, `+\\RTS-DC1\CYBR2650-Share+`, and granting access to the `CYBR2650-Users` group instead of individual users. A user needs to get through both the share permissions and the NTFS permissions, so the group got Change/Read on the share and Modify on the folder itself, with `Everyone` removed from the share.
+
+.share and ntfs permissions for cybr2650-users
+image::/post/media/sysadmin-1-lab-3-active-directory/share-permissions.png[share and ntfs permissions for cybr2650-users]
+
+Signed in as my account, I could open the share and create a file in it:
+
+.authorized user writing to the share
+image::/post/media/sysadmin-1-lab-3-active-directory/share-authorized.png[authorized user writing to the share]
+
+Signed in as `testuser`, the same path came back with "Access is denied":
+
+.testuser denied access to the share
+image::/post/media/sysadmin-1-lab-3-active-directory/share-denied.png[testuser denied access to the share]
+
+This is the whole point of using groups. If someone new needs access, you add them to the group, and you never have to touch the folder permissions again.
+
+== Group Policy
+
+The visible Group Policy test in this lab is forcing a desktop wallpaper. I created a GPO named `CYBR2650-Policy` and linked it to the `CYBR2650` OU.
+
+.cybr2650-policy linked to the ou
+image::/post/media/sysadmin-1-lab-3-active-directory/gpo-linked.png[cybr2650-policy linked to the ou]
+
+Rather than using the Group Policy Management Editor, I set the "Desktop Wallpaper" policy's registry values directly with `Set-GPRegistryValue`. The lab is very specific about using a wallpaper path that actually exists on the client, so I checked the client first and used one of the Spotlight images that was already on disk. `WallpaperStyle` `4` is "Fill".
+
+.setting the wallpaper policy with set-gpregistryvalue
+image::/post/media/sysadmin-1-lab-3-active-directory/wallpaper-policy.png[setting the wallpaper policy with set-gpregistryvalue]
+
+On the client, a `gpupdate /force` pulled down the policy and the wallpaper changed.
+
+.gpupdate /force on the client
+image::/post/media/sysadmin-1-lab-3-active-directory/gpupdate.png[gpupdate /force on the client]
+
+.the new wallpaper applied
+image::/post/media/sysadmin-1-lab-3-active-directory/wallpaper-applied.png[the new wallpaper applied]
+
+To verify it more formally than "the background changed", `gpresult /r /scope:user` lists `CYBR2650-Policy` under the applied Group Policy Objects.
+
+.gpresult showing cybr2650-policy applied
+image::/post/media/sysadmin-1-lab-3-active-directory/gpresult.png[gpresult showing cybr2650-policy applied]
+
+== Least privilege with delegation
+
+The last part of the lab is about least privilege. Instead of giving help desk staff Domain Admin just so they can reset passwords, you can delegate only that one task on one OU. I created a `helpdesk1` user and a `CYBR2650-HelpDesk` group, then delegated "Reset user passwords and force password change at next logon" to the group on the `CYBR2650` OU. The handout does this with the Delegation of Control Wizard, which you don't get on Server Core. `dsacls` shows the resulting access control entries: Reset Password, plus read/write on `pwdLastSet`.
+
+.delegated permissions on the cybr2650 ou
+image::/post/media/sysadmin-1-lab-3-active-directory/delegation.png[delegated permissions on the cybr2650 ou]
+
+To test it, I built a credential object for `helpdesk1` and ran `Set-ADAccountPassword` against `testuser` with `-Credential`. The command completed without an error, even though `helpdesk1` isn't an administrator.
+
+.resetting testuser's password as helpdesk1
+image::/post/media/sysadmin-1-lab-3-active-directory/password-reset.png[resetting testuser's password as helpdesk1]
+
+Then I logged into the client as `testuser` with the new password:
+
+.testuser signed in with the new password
+image::/post/media/sysadmin-1-lab-3-active-directory/testuser-whoami.png[testuser signed in with the new password]
+
+== Final state
+
+By the end of the lab, the `CYBR2650` OU held my user, `testuser`, `helpdesk1`, both groups, and the client computer, with the GPO linked to it.
+
+.final contents of the cybr2650 ou
+image::/post/media/sysadmin-1-lab-3-active-directory/final-ou.png[final contents of the cybr2650 ou]
+
+.cybr2650-policy still linked
+image::/post/media/sysadmin-1-lab-3-active-directory/final-gpo-link.png[cybr2650-policy still linked]
+
+This was a long one, but it covered pretty much the core of what AD is for: central authentication, group-based access control, centrally managed settings, and delegating admin tasks without giving away the keys to the kingdom. Doing it all on Server Core also meant figuring out what each GUI wizard in the handout is actually doing under the hood.

@@ -1,0 +1,19 @@
+= AWS Cloud Security Foundations: Class Overview
+:date: 2026-12-10
+:summary: An overview of the AWS Academy Cloud Security Foundations labs from CYBR 3900, and links to all of my writeups for them
+:tags: coursework
+
+The second half of CYBR 3900 (Virtualization and Cloud Security) moved on to the AWS Academy Cloud Security Foundations labs. Where Cloud Foundations was about building things, these labs were about locking them down and watching them.
+
+They covered IAM and S3 bucket policies, security groups and network ACLs, encryption at rest with KMS, and finally CloudTrail and CloudWatch alarms that email you when someone opens up a security group or keeps failing to log in.
+
+== The writeups
+
+I wrote up 4 assignments from this class. They live on my writeups site, link:https://writeups.arthurtaft.net/[writeups.arthurtaft.net], along with the rest of my coursework. Here they are in order:
+
+link:https://writeups.arthurtaft.net/post/aws-cloud-security-lab-3-1-s3-resource-policies/[Lab 3.1: Securing an S3 Bucket with Resource-Based Policies]:: Comparing identity-based policies, role assumption, and S3 bucket policies to see how AWS decides who can access a bucket.
+link:https://writeups.arthurtaft.net/post/aws-cloud-security-lab-4-1-security-groups/[Lab 4.1: Securing VPC Resources with Security Groups]:: Locking down a private app server with security group rules, security group references, network ACLs, a bastion host, and Session Manager.
+link:https://writeups.arthurtaft.net/post/aws-cloud-security-lab-5-1-kms/[Lab 5.1: Encrypting Data at Rest with AWS KMS]:: Creating a KMS key, encrypting an S3 object and an EC2 root volume with it, and seeing what happens when the key is disabled.
+link:https://writeups.arthurtaft.net/post/aws-cloud-security-lab-6-1-cloudtrail-cloudwatch/[Lab 6.1: Monitoring and Alerting with CloudTrail and CloudWatch]:: Using CloudTrail, EventBridge, SNS, and CloudWatch metric filters and alarms to get email alerts for security group changes and failed console logins.
+
+You can also see the whole class as one list, with tags and search, on the link:https://writeups.arthurtaft.net/#aws-cloud-security-foundations[writeups site].
