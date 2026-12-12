@@ -82,7 +82,7 @@ You can't just flip an existing EBS volume to encrypted. Instead, the process is
 . Detach the old unencrypted root volume.
 . Attach the new encrypted volume to the instance as `/dev/xvda`, the device name the instance expects its root volume on.
 
-After that, the instance's *Storage* tab showed the root volume as encrypted, with `MyKMSKey`'s ID. Snapshotting is the key step, because a snapshot can be turned into an encrypted volume (or copied as an encrypted snapshot) even when the original wasn't.
+After that, the instance's *Storage* tab showed the root volume as encrypted, with ``MyKMSKey``’s ID. Snapshotting is the key step, because a snapshot can be turned into an encrypted volume (or copied as an encrypted snapshot) even when the original wasn't.
 
 == Disabling the key
 

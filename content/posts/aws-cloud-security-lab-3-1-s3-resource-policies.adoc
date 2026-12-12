@@ -48,7 +48,7 @@ The role's *trust policy* is what lets `devuser` assume it in the first place. I
 
 Still as `BucketsAccessRole`, I tried uploading a file to `bucket2`. Nothing in the role's policies allows writing to `bucket2`, so I expected it to fail. It worked.
 
-The reason was `bucket2`'s *bucket policy*. It had two statements, roughly:
+The reason was ``bucket2``’s *bucket policy*. It had two statements, roughly:
 
 [source,json]
 ----
@@ -77,7 +77,7 @@ Unlike an identity-based policy, a resource-based policy has a `Principal` eleme
 
 == The challenge: bucket3
 
-The challenge was to upload a file to `bucket3`. As `devuser` it fails, and `devuser` can't even read the bucket policy to find out why. Assuming `BucketsAccessRole` let me *read* the policy, and it turned out that `bucket3`'s policy grants `s3:GetObject`, `s3:PutObject`, and `s3:ListBucket` to a *different* role, not `BucketsAccessRole`. The fix was to switch to the role the bucket policy actually names, and then the upload worked.
+The challenge was to upload a file to `bucket3`. As `devuser` it fails, and `devuser` can't even read the bucket policy to find out why. Assuming `BucketsAccessRole` let me *read* the policy, and it turned out that ``bucket3``’s policy grants `s3:GetObject`, `s3:PutObject`, and `s3:ListBucket` to a *different* role, not `BucketsAccessRole`. The fix was to switch to the role the bucket policy actually names, and then the upload worked.
 
 == Takeaways
 

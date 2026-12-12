@@ -25,19 +25,19 @@ The proxy servers forward any HTTP traffic they get to the app server's website,
 
 == Looking at the subnets
 
-The first two tasks are just looking around. `PrivateSubnet`'s route table sends `0.0.0.0/0` to a NAT gateway (which itself sits in `PublicSubnetA`), so the app server can reach out to the internet but nothing on the internet can reach it. The public subnets send `0.0.0.0/0` to an internet gateway. I also renamed the private route table from `changeme` to `Private`.
+The first two tasks are just looking around. ``PrivateSubnet``’s route table sends `0.0.0.0/0` to a NAT gateway (which itself sits in `PublicSubnetA`), so the app server can reach out to the internet but nothing on the internet can reach it. The public subnets send `0.0.0.0/0` to an internet gateway. I also renamed the private route table from `changeme` to `Private`.
 
 `AppServerSG` started with an inbound rule allowing HTTP from `0.0.0.0/0`. It's in a private subnet, so the internet can't actually reach it directly, but it means *anything in the VPC* can. I also added an HTTP rule to `ProxySG2` so both proxies matched, and confirmed that the website loaded through both of them.
 
 == Restricting by IP address
 
-The first tightening step was changing the HTTP rule on `AppServerSG` from `0.0.0.0/0` to `ProxyServer1`'s private IP with a `/32` (a single address). After that, the site still loaded through `ProxyServer1`, but `ProxyServer2` just hung until the browser timed out.
+The first tightening step was changing the HTTP rule on `AppServerSG` from `0.0.0.0/0` to ``ProxyServer1``’s private IP with a `/32` (a single address). After that, the site still loaded through `ProxyServer1`, but `ProxyServer2` just hung until the browser timed out.
 
 That works, but it doesn't scale. Every new proxy would need its own hardcoded IP in the rule, and if a proxy gets replaced and comes back with a different IP, it breaks.
 
 == Restricting by security group
 
-The better way is to use a *security group as the source* of a rule. I changed `AppServerSG`'s HTTP rule to allow traffic from `ProxySG`, then moved `ProxyServer2` from `ProxySG2` into `ProxySG`.
+The better way is to use a *security group as the source* of a rule. I changed ``AppServerSG``’s HTTP rule to allow traffic from `ProxySG`, then moved `ProxyServer2` from `ProxySG2` into `ProxySG`.
 
 [cols="1,1,1"]
 |===

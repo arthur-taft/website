@@ -1,0 +1,11 @@
+/ Block image. Same markup as asciidoctor's built-in converter, but the image
+/ is wrapped in a link to itself so it can be opened full size (useful on
+/ phones, where wide screenshots are scaled down). An explicit link= on the
+/ image macro still wins.
+- src = image_uri(attr 'target')
+div id=id class=['imageblock', role, ("text-#{attr 'align'}" if attr? 'align'), (attr 'float' if attr? 'float')].compact.join(' ')
+  .content
+    a.image href=(attr 'link', src)
+      img src=src alt=(attr 'alt') width=(attr 'width') height=(attr 'height')
+  - if title?
+    .title = captioned_title
