@@ -1,0 +1,72 @@
+= Object-Oriented Programming Assignments 4-5: A Car Factory and Unit Testing a Point Class
+:date: 2024-10-15
+:summary: Using the factory pattern to build vehicles by manufacturer, then writing a Point class and testing it with unittest
+:series: Object-Oriented Programming
+:tags: python
+
+Assignments 4 and 5 moved from writing classes to using them well. Assignment 4 was my first design pattern, a factory, and Assignment 5 was writing a small class along with unit tests to prove that it works.
+
+== Assignment 4: The auto selector
+
+The program asks you to pick a manufacturer (Honda, Chevy, or Tesla) and a vehicle type (car, truck, or SUV), then hands you the right model. The point is that the main program should never need to know which class it's creating. It asks a factory for "a car" and gets back an Accord, an Impala, or a Model 3, depending on the manufacturer.
+
+There are three layers of classes:
+
+* *Vehicle types:* base `Car`, `Truck`, and `SUV` classes, with a subclass for every model (`Accord(Car)`, `Silverado(Truck)`, `Model_X(SUV)`, and so on).
+* *Manufacturers:* a base `Manufacturer` class with `create_car`, `create_truck`, and `create_suv` methods, and a subclass for each brand that returns its own models.
+* *The factory:* a `Factory` that takes the user's choice and passes every request on to the right manufacturer.
+
+[source,python]
+----
+class Honda(Manufacturer):
+    def __init__(self):
+        self.__car = Accord()
+        self.__truck = Ridgeline()
+        self.__suv = CRV()
+
+    def create_car(self):
+        return self.__car
+
+class Factory():
+    def __init__(self, manufacturer):
+        self.__manufacturer_list = {1: Honda(), 2: Chevy(), 3: Tesla()}
+        self.__manufacturer = self.__manufacturer_list[manufacturer]
+
+    def create_car(self):
+        return self.__manufacturer.create_car()
+----
+
+Since every manufacturer has the same three methods, the main program can call `car_factory.create_car()` without an `if` for each brand. Adding a fourth manufacturer would mean one new class and one new dictionary entry, and the main program wouldn't change at all.
+
+== Assignment 5: A Point class and unit tests
+
+Assignment 5 was a `Point` class with x and y coordinates, getters and setters, a `clone` method, and a `distance` method. The coordinates are private (`self.__x_coord`), and every way of setting them checks the type first:
+
+[source,python]
+----
+def set_x_coord(self, new_x):
+    # If new x coordinate is not an int or float, raise an exception
+    if not isinstance(new_x, (int,float)):
+        raise TypeError("Value must be an integer or a float")
+    else:
+        self.__x_coord = new_x
+----
+
+The other half of the assignment was testing it with Python's `unittest` module. I wrote test cases for the default values, the distance math, cloning, and the type checks:
+
+[source,python]
+----
+class DistanceValueTestCase(unittest.TestCase):
+    def test_distance_values(self):
+        point1 = Point(1,2)
+        point2 = Point(2,4)
+        point3 = Point(4,8)
+
+        self.assertAlmostEqual(point1.distance(point2), sqrt(5))
+        self.assertAlmostEqual(point1.distance(point3), 3*sqrt(5))
+        self.assertAlmostEqual(point2.distance(point3), 2*sqrt(5))
+----
+
+The test uses `assertAlmostEqual` instead of `assertEqual` because distances involve square roots, and floating-point math means `sqrt(5)` computed two different ways might differ in the last decimal place. For the type checks, `with self.assertRaises(TypeError):` passes only if the code inside the block raises a `TypeError`, which is how you test that bad input actually gets rejected.
+
+Each test is really a promise the class makes to whoever uses it: points start at the origin, distances are correct, clones match, and bad input gets rejected. With the tests in place, a later change that breaks one of those promises shows up the next time the suite runs.

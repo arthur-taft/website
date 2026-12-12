@@ -1,0 +1,66 @@
+= Data Communications and Networking Homework 6-10: Addressing, OSI, Routing, and the Cloud
+:date: 2025-03-30
+:summary: Notes on IP addressing, the OSI model, switching and routing, network security, WANs, and cloud computing
+:series: Data Communications and Networking
+:tags: networking
+
+Like the link:/blog/post/data-communications-networking-homework-1-5-fundamentals/[first batch], these homeworks were short end-of-chapter questions. This set covered the middle of the course, from IP addressing through WANs and cloud computing, plus a supplemental assignment on cloud and virtualization.
+
+== IP addressing
+
+The private ranges are worth memorizing, because you see them everywhere:
+
+[cols="1,2"]
+|===
+|Class |Private range
+
+|A |`10.0.0.0` to `10.255.255.255`
+|B |`172.16.0.0` to `172.31.255.255`
+|C |`192.168.0.0` to `192.168.255.255`
+|===
+
+`127.0.0.1` is the loopback address (localhost), which always points back at the machine you're on. It's handy for checking whether the network stack itself is working.
+
+*NAT vs. PAT:* plain NAT maps private addresses to public ones, while PAT (port address translation, what most home routers actually do) maps a whole network onto one public IP and keeps the conversations apart using port numbers.
+
+A host decides where to send a packet by comparing the destination with its own network using its subnet mask. If the destination is on the same network, it sends it directly. If not, it goes to the *default gateway*. Two hosts with different network IDs can still talk, but only through a router.
+
+IPv6 brings a lot more than just more addresses: IPsec was designed in from the start, it handles mobile devices better, and the address space is hierarchical, which keeps routing tables smaller.
+
+== The OSI model
+
+The OSI model is useful because it gives everyone a common framework for talking about networking, even though real protocols don't line up with it perfectly. Each layer on the sending machine talks to the same layer on the receiving machine (peer communication), and each layer's unit of data has its own name. At the transport layer it's a *segment*.
+
+Data gets broken up because every network technology has a *maximum transmission unit (MTU)*, the largest frame it can carry.
+
+The IEEE 802 standards split the data link layer into two sublayers:
+
+* *Logical Link Control (LLC)*, which talks to the network layer above through service access points
+* *Media Access Control (MAC)*, which handles addressing and getting onto the medium
+
+Each number after the dot in 802 is a different technology. 802.3 is Ethernet, 802.11 is Wi-Fi, and 802.5 was Token Ring.
+
+== Switching and routing
+
+* Switches work at the *data link* layer, and managed switches can use *VLANs* to split ports into separate broadcast domains.
+* *Distance-vector* routing protocols share their routing tables with their directly connected neighbors. *Link-state* protocols send the state of all their links to every router in the network, so each router can build a full map.
+* The number of routers a packet passes through is its *hop count*.
+* An *access control list* on a router interface decides which addresses and protocols are allowed through.
+
+== Security basics
+
+A network security policy is made of several pieces: an acceptable use policy for internet use, policies for backups and disaster recovery, and an enforcement policy that says how violations are found and handled. Security as a whole is usually split into *physical, technical, and administrative* controls.
+
+On the attack side, this chapter covered denial of service, where an attacker floods a target until legitimate users can't get through. A ping flood is the simplest version. A packet sniffer is the tool for seeing what's actually on the wire.
+
+== WANs and the cloud
+
+WAN technologies live at the *physical and data link* layers. A *leased line* is a dedicated point-to-point connection through the provider's network, and a T1 line gives you 1.544 Mbps. A *CSU/DSU* sits between your equipment and the provider's digital line. *PPP*, set up by its Link Control Protocol, was used for dial-up and is still used for some VPNs.
+
+For cloud computing, the service models came up again:
+
+* *IaaS* gives you raw infrastructure like virtual servers and storage (think EC2).
+* *PaaS* gives you a platform to deploy code on without managing servers (Google App Engine).
+* *SaaS* is just software delivered over the web.
+
+The supplemental assignment was about cloud and virtualization security. The biggest issue with the cloud is *loss of control*: your data is on someone else's hardware. With virtualization, the hypervisor is the big target. If an attacker compromises it, every VM on that host is compromised too. I ended up seeing a lot more of both of these ideas later in my AWS classes.

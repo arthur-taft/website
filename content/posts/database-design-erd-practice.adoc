@@ -1,0 +1,42 @@
+= Database Design and Management ERD Practice: Five Systems, Five Diagrams
+:date: 2025-06-02
+:summary: Drawing ER diagrams for a music streaming service, an auction site, a movie database, an employee system, and a bank
+:series: Database Design and Management
+:tags: databases
+
+This was a group exercise. The class was given a list of 15 common systems, and my group split them up so each of us drew ER diagrams for five. These are the five I did. Each one is small, but they were good practice for deciding what's a strong entity, what's weak, and where the keys go.
+
+== Music streaming service
+
+.music streaming service
+image::/blog/posts/media/database-design-erd-practice/music-streaming.png[music streaming ER diagram]
+
+Users create playlists, artists create songs, and playlists contain songs. Playlists and songs are both weak entities, since a playlist only makes sense as part of the user who made it, and a song belongs to its artist. Contains is many-to-many, since a playlist holds many songs and a song can be on any number of playlists. The user's address is a composite attribute broken into country and state.
+
+== Online auction system
+
+.online auction system
+image::/blog/posts/media/database-design-erd-practice/online-auction.png[online auction ER diagram]
+
+Everything hangs off the User here. A user sells items, creates auctions, and makes bids, and each of those is a weak entity owned by the user. An item is tied to exactly one auction.
+
+== Movie database
+
+.movie database
+image::/blog/posts/media/database-design-erd-practice/movie-database.png[movie database ER diagram]
+
+Movies have a director, many actors, and genres. Genre shows up as a multi-valued attribute (the double oval), and also as its own entity. It really only needs to be one or the other. Making it an entity is the better choice if you want to store more about each genre or keep the list of genres consistent.
+
+== Employee management system
+
+.employee management system
+image::/blog/posts/media/database-design-erd-practice/employee-management.png[employee management ER diagram]
+
+Employees belong to a department and are assigned to projects, which is many-to-many. A manager is a kind of employee, shown with an IsA relationship, and managers create projects.
+
+== Online banking system
+
+.online banking system
+image::/blog/posts/media/database-design-erd-practice/online-banking.png[online banking ER diagram]
+
+Branches serve customers, customers own accounts, and customers make transactions. Owns is many-to-many, since a joint account has more than one owner and a customer can have several accounts. The balance is a derived attribute (the dashed oval), because it can always be calculated from the transactions instead of being stored directly.

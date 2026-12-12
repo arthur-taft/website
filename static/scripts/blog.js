@@ -6,6 +6,11 @@
 // the url (?q=...&tag=...) so a filtered view can be linked to.
 const blogList = document.getElementById('blog-list');
 
+// the same script runs the blog on arthurtaft.net and the home page of the
+// writeups site; the page says where its posts.json and list live
+const postsJson = blogList.dataset.postsJson || '/blog/posts/posts.json';
+const listPath = blogList.dataset.listPath || '/blog/';
+
 const state = {
     posts: [],
     query: '',
@@ -13,7 +18,7 @@ const state = {
     open: new Set(),   // series cards the reader has opened
 };
 
-fetch('/blog/posts/posts.json')
+fetch(postsJson)
     .then(response => {
         if (!response.ok) {
             throw new Error("HTTP error " + response.status);
@@ -246,7 +251,7 @@ function renderCard(post) {
         post.tags.forEach(tag => {
             const item = el('li');
             const chip = el('a', 'tag-chip', tag);
-            chip.href = '/blog/?tag=' + encodeURIComponent(tag);
+            chip.href = listPath + '?tag=' + encodeURIComponent(tag);
             chip.addEventListener('click', event => {
                 event.preventDefault();
                 state.tag = tag;

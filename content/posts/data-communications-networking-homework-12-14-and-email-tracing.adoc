@@ -1,0 +1,44 @@
+= Data Communications and Networking Homework 12-14 and Lab 13: Operating Systems, IoT, Troubleshooting, and Email Tracing
+:date: 2025-04-20
+:summary: Notes from the last few chapters on network operating systems, IoT, and troubleshooting, plus tracing an email back to its server
+:series: Data Communications and Networking
+:tags: networking, windows, linux
+
+The end of the semester wrapped up with three more chapter homeworks and one more lab. The homework covered network operating systems, the Internet of Things, and troubleshooting, and the lab was about tracing where an email actually came from.
+
+== Network operating systems
+
+* *Groups* make permissions manageable. Instead of giving 50 users access to a share one at a time, you give a group access and put the users in it. In Active Directory, *global* groups hold users from their own domain but can be given permissions in other domains.
+* A fresh Windows install creates an *Administrator* and a *Guest* account. Both are commonly disabled or renamed.
+* A *roaming profile* follows a user to whatever domain computer they log on to.
+* On Linux, account information lives in `/etc/passwd` (with password hashes in `/etc/shadow`), and home folders are under `/home`. Files are controlled with *read, write, and execute* permissions for the owner, the group, and everyone else.
+* *SMB* is the main file-sharing protocol on Windows, and Linux and macOS both support it (Samba on Linux).
+* Event Viewer sorts events by level: Information, Warning, Error, and Critical.
+* Regular *backups* are what let you get a broken system back to a working state quickly.
+
+== The Internet of Things
+
+IoT is about turning ordinary devices into connected ones that collect data and can be automated. When it's applied to industry, it's called *Industry 4.0*.
+
+The hardware side is a big part of it. *Microprocessors* are full CPUs that run an operating system and multiple programs, while *microcontrollers* run a single program, often with no OS at all. Most cheap IoT devices are built on microcontrollers, which is part of why they're so hard to patch.
+
+Picking a network technology for an IoT device comes down to three things: *distance, bandwidth, and power consumption*. A battery-powered sensor that sends a few bytes an hour needs something very different from a security camera streaming video.
+
+== Troubleshooting
+
+* Good network *documentation* includes a cable plant section describing the physical cabling and where it terminates.
+* The first step in solving any problem is *defining the problem and its scope*: who is affected, what changed, and when it started.
+* Before making changes, have a *rollback plan* so you can get back to the original configuration if the fix doesn't work.
+* The *trial and error* approach (assess, make an educated guess, try it, test it) works, but it goes much better with documentation and a rollback plan behind it.
+* An *incremental* backup copies everything changed since the last full or incremental backup and marks those files as backed up. A differential backup copies everything since the last full backup and doesn't reset the marker.
+
+== Lab 13: Tracing an email
+
+Every email carries headers that record each server it passed through. Most mail clients hide them, but there's always an option like "Show original" or "View message details". The `Received:` lines at the top of the headers list the servers the message went through, and the bottom-most one usually shows where it entered the mail system.
+
+After pulling the sending server's IP address out of the headers, the second part of the lab was tracing the route to it. Instead of `tracert`, I used `mtr` from my Gentoo laptop, which keeps running a traceroute over and over and shows packet loss and latency stats for each hop:
+
+.mtr to the mail server
+image::/blog/posts/media/data-communications-networking-homework-12-14-and-email-tracing/mtr.png[mtr trace]
+
+The trace goes from my own router through the university network, the Utah Education Network, and Internet2, and then into Google's network. After hop 13, though, it's just `(waiting for reply)`. The mail server never answered. That doesn't mean it was down, since mail obviously still worked. Large providers commonly filter ICMP and traceroute probes at their edge, both to cut down on noise and as part of their DDoS protection, so the trace dead-ends before it reaches the actual server.

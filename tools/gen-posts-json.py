@@ -69,6 +69,8 @@ def number_series(posts):
 
 def main():
     src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "content/posts")
+    # where the posts are served; the writeups site uses /post/
+    url_prefix = sys.argv[2] if len(sys.argv) > 2 else "/blog/post/"
     posts = []
 
     for path in sorted(src.glob("*.adoc")):
@@ -89,7 +91,7 @@ def main():
                 "date": attrs["date"],
                 "summary": attrs.get("summary", ""),
                 "slug": slug,
-                "url": f"/blog/post/{slug}/",
+                "url": f"{url_prefix}{slug}/",
                 "series": attrs.get("series", ""),
                 "tags": [t.strip().lower() for t in attrs.get("tags", "").split(",") if t.strip()],
                 "_order": int(attrs.get("series-order", "0") or 0),

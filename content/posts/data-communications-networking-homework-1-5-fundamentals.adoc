@@ -1,0 +1,51 @@
+= Data Communications and Networking Homework 1-5: The Fundamentals
+:date: 2025-02-03
+:summary: Notes on networking basics, devices, topologies, cabling, and the TCP/IP suite from the first five chapter homeworks
+:series: Data Communications and Networking
+:tags: networking
+
+The homework in this class was a set of short questions at the end of each chapter. They're too short to write up one at a time, so instead of posting answers, here are the ideas from the first five chapters that I think are worth keeping around.
+
+== The basics
+
+* Every computer does three things: *input, processing, and output*. Networking is mostly about moving the output of one machine into the input of another.
+* The network card has a *MAC address*, a 48-bit hardware address. Data sent across the network gets chopped into *packets* (or frames, depending on which layer you're talking about).
+* *DNS* is what lets you type a name instead of an IP address.
+* In the *client/server* (server-based) model, clients request resources and servers provide them. The same box can be both, depending on what it's doing.
+* A group of LANs tied together by routers is an *internetwork*. The internet is just the biggest one.
+
+== Devices
+
+* A *repeater* regenerates a signal so it can travel further. A *hub* is a multiport repeater that sends everything out every port.
+* A *wireless access point* is like a hub over radio, except devices have to associate with it (using the SSID) before they can send anything.
+* A *router* forwards packets between networks using a routing table, and when it has no specific route for a destination, it falls back to the *default route*.
+* A *broadcast domain* is the set of devices that receive each other's broadcasts. Routers stop broadcasts, which is one of the main reasons to split a network up.
+
+== Topologies and Ethernet
+
+*Physical topology* is how things are cabled, and *logical topology* is how data actually flows. Today almost everything is an *extended star*: switches in the middle, with devices and other switches hanging off of them.
+
+A full mesh connects every node to every other node, which needs `n(n-1)/2` links. Four nodes need 6 links, but 20 nodes would need 190, which is why full mesh doesn't scale.
+
+Classic Ethernet used *CSMA/CD*: listen before talking, and back off and retry if two devices collide. Full-duplex switched Ethernet mostly makes collisions a thing of the past, but it's still the method in the standard. Older technologies like FDDI and Token Ring used token passing instead, where only the device holding the token can transmit.
+
+== Cabling and media
+
+* Copper cabling deals with interference, which is why twisted pair is twisted, and why shielded twisted pair exists for noisy environments.
+* *Cat 6* is the recommended minimum for gigabit, and Cat 6A can run 10 gigabit (10GBASE-T) over all four pairs.
+* A UTP run is limited to 100 meters (328 feet) total, with 90 meters of that for the horizontal run from the wall jack to the patch panel. The other 10 are left for patch cables on each end.
+* Fiber comes in *single-mode*, which uses lasers and can go for miles, and *multimode*, which uses LEDs and is meant for shorter runs inside a building.
+
+== TCP/IP
+
+When protocols work together like TCP/IP does, it's called a *stack*. A few highlights:
+
+* IP addresses live at the *Internetwork* layer.
+* TCP and UDP use *port numbers* to identify which application a packet is for.
+* *UDP* is connectionless: fire it off and hope. DHCP and most DNS traffic (port 53) use UDP because the exchanges are tiny and speed matters more than a handshake.
+* Of the five IPv4 address classes, only *A, B, and C* are for normal hosts. D is multicast and E is experimental.
+* *NAT* lets an organization use private addresses internally while still reaching the internet.
+* *Subnetting* splits one network into smaller ones by borrowing host bits for the network portion.
+* IPv6 addresses are *128 bits* instead of IPv4's 32.
+
+Going back over the "why" behind things like cable length limits and why DHCP uses UDP is what makes the rest of the course make sense.

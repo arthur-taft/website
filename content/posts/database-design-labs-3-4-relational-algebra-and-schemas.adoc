@@ -1,0 +1,46 @@
+= Database Design and Management Labs 3-4: Relational Algebra and Forward Engineering
+:date: 2025-06-04
+:summary: Writing relational algebra queries in RelaX, then turning ER diagrams into relational schemas
+:series: Database Design and Management
+:tags: databases
+
+These two labs bridged the gap between the ER diagrams from link:/blog/post/database-design-labs-1-2-er-diagrams/[Labs 1 and 2] and actual tables. Lab 3 was relational algebra, the math underneath SQL, and Lab 4 was forward engineering, the process of turning a diagram into a relational schema.
+
+== Lab 3: Relational algebra in RelaX
+
+RelaX is a web-based relational algebra calculator. You load some relations, write an expression, and it shows you the result along with a tree of how the expression is evaluated. The lab used a small university database with `Student`, `Faculty`, `Class`, and `Enroll` relations.
+
+The core operators map almost directly onto SQL:
+
+[cols="1,1,2"]
+|===
+|Operator |Symbol |SQL equivalent
+
+|Selection |σ |`WHERE` (picks rows)
+|Projection |π |the column list in `SELECT` (picks columns)
+|Natural join |⨝ |`JOIN ... USING` the shared columns
+|Union, difference, intersection |∪, −, ∩ |`UNION`, `EXCEPT`, `INTERSECT`
+|===
+
+The queries started simple, like selecting every student with more than a certain number of credits, and built up to chaining several joins together. The last one in the guided section was finding the classes and grades for one student along with the name of the faculty member for each class. That needs all four relations:
+
+.a query joining all four relations
+image::/blog/posts/media/database-design-labs-3-4-relational-algebra-and-schemas/relax-query-tree.png[RelaX query tree]
+
+Reading the tree from the bottom up is the useful part. `Student` is joined to `Enroll`, then to `Class`, then to `Faculty`, and only after that does the selection narrow it down to one student before the projection picks out the three columns. A real database's query optimizer would push that selection down to the bottom so it's joining 1 row instead of 7, and seeing the tree makes it obvious why that matters.
+
+== Lab 4: Forward engineering
+
+Forward engineering is the mechanical part of database design. Once the ER diagram is right, there's a rule for every shape:
+
+* A *strong entity* becomes a table, with its key as the primary key. Composite attributes get flattened into their parts.
+* A *multi-valued attribute* gets its own table, made of the owner's key plus the value. A customer with several phone numbers becomes `Customer(custID, ...)` plus `Phone(custID, phone)`.
+* A *weak entity* becomes a table whose primary key is the owner's key plus its own partial key, like `OrderLine(orderID, seqNo)`.
+* A *one-to-many relationship* becomes a foreign key on the "many" side. Each `Order` gets a `custID`.
+* A *many-to-many relationship* becomes its own table, with the keys of both sides as a combined primary key and any relationship attributes (like quantity) as columns.
+* A *self-referencing relationship* becomes a foreign key back into the same table.
+* A *ternary relationship* becomes a table with all three keys.
+
+The last part of the lab put all of that together on the interior design scenario from Lab 2, building up the schema one step at a time: strong entities first, then multi-valued attributes, weak entities, the IsA relationships between a general `Job` and its interior and exterior subtypes, and finally the relationships.
+
+Doing it by hand a few times makes it clear how directly a good ER diagram turns into a schema. If the diagram is right, the tables almost write themselves, and if something about the tables feels off, the problem is usually back in the diagram.

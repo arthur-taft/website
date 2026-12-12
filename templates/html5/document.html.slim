@@ -36,7 +36,7 @@ html lang="en"
         - unless tags.empty?
           ul.post-tags
             - tags.each do |tag|
-              li: a.tag-chip href="/blog/?tag=#{tag.downcase}" = tag.downcase
+              li: a.tag-chip href="#{attr 'list-path', '/blog/'}?tag=#{tag.downcase}" = tag.downcase
         - if (attr? 'content-id')
           div id=(attr 'content-id') class=(attr 'content-class', 'main-text')
             = content
@@ -59,7 +59,7 @@ html lang="en"
             nav#series-nav aria-label="series"
               p.series-info
                 ' part #{part} of #{this_post['series_total']} in
-                a href="/blog/##{series_id}" = series
+                a href="#{attr 'list-path', '/blog/'}##{series_id}" = series
               .series-links
                 - if prev_post
                   a.series-link.series-prev href=prev_post['url']

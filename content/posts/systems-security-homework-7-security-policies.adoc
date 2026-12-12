@@ -1,0 +1,57 @@
+= Systems Security Homework 7: Writing a Security Policy and an Acceptable Use Policy
+:date: 2025-06-28
+:summary: Writing an IT security policy for a made-up nonprofit and an acceptable use policy for a made-up apartment complex
+:series: Systems Security
+:tags: access-control, networking
+
+The last homework for Systems Security was writing two policies: an IT security policy for a fictitious organization, and an acceptable use policy (AUP) for internet use at a home or small business. They had to be two separate documents, and they had to be written like actual policies. That means they state *what* has to be achieved, not *how*, and no "I will do this" in the first person.
+
+For the security policy I made up *GentooGuard*, a small nonprofit, and for the AUP I made up *Sudo Suites*, an apartment complex that provides internet to its residents.
+
+== The security policy
+
+The policy had to cover five areas.
+
+=== Endpoint security
+
+Every workstation and laptop needs centrally managed anti-malware with an EDR agent, OS and application patches applied within 30 days of release, and default accounts and unused services disabled. There are no guest or shared accounts, and everyone works as a standard user day to day. Portable devices get full-disk encryption, and screens lock after 10 minutes of inactivity.
+
+=== Data classification
+
+I split data into three levels:
+
+[cols="1,2,3"]
+|===
+|Level |Examples |Requirements
+
+|Public |Anything meant for release |No special controls
+|Internal |Operational documents, project plans, staff lists |Access-controlled systems only, encrypted on portable storage
+|Confidential |Donor PII, financial records, health data |Encrypted in transit and at rest, role-based access, never on personal devices
+|===
+
+On top of that, everything follows a retention schedule, and storage gets securely wiped before a device is decommissioned.
+
+=== Network devices
+
+Routers, switches, firewalls, and wireless controllers have their configurations kept in version control with changes reviewed before deployment. Admin access uses individual accounts over secure channels like SSH or a management VPN, defaults are disabled, management interfaces are separated from user networks, logs go to a central syslog server, and firmware gets updated within 60 days after it's been tested.
+
+=== BYOD
+
+Personal phones are allowed, but only if they're enrolled in MDM, which enforces encryption and a passcode and allows a remote wipe. Work data stays in a separate container so the organization doesn't control anyone's personal data. BYOD devices are kept on a segmented network, rooted or jailbroken devices are automatically quarantined, and work containers and credentials are removed when someone leaves.
+
+=== Passwords
+
+At least 12 characters with mixed character types, no reuse of the last 10 passwords, no writing them down or sharing them (use the approved password manager instead), and MFA required for remote access and every admin account. Passwords for critical systems change every 180 days, and everything else every year.
+
+== The acceptable use policy
+
+An apartment complex has to balance security against the fact that people actually live there, so the AUP has to leave room for normal home use.
+
+* *Websites:* educational, professional, news, and streaming sites are fine. Illegal and extremist content is not, and neither is hogging bandwidth (like streaming 4K during peak hours) when it hurts the neighbors.
+* *Downloads:* documents, images, and archives from trusted sources are allowed. Executables, scripts, and installers are not, unless they're signed or approved.
+* *Protocols:* HTTP is allowed, but HTTPS is encouraged. A lot of the web still has plain HTTP endpoints, so banning it outright isn't realistic. Plain FTP and Telnet are banned in favor of SFTP/FTPS and SSH, and mail protocols have to use their encrypted versions. The point is keeping credentials from crossing a shared network in clear text.
+* *P2P file sharing:* BitTorrent and similar apps aren't allowed, both for bandwidth and because of copyright liability for the property. There's an exception for pre-approved legitimate uses during off-peak hours.
+* *VPNs:* outbound personal VPNs are fine for privacy and for reaching your own home-office systems. Inbound is a different story. Only the complex's IT staff can run VPN servers, and residents can't host their own VPN servers or set up port forwarding.
+* *Everything else:* a 500 GB monthly fair-use cap that can be raised with a good reason, 30 days of flow logs to investigate abuse, a guest SSID limited to web traffic, residents keeping their own devices patched, and escalating consequences for violations: a written warning, then a 24-hour suspension, then termination of service.
+
+Putting the two side by side shows how much the audience changes a policy. The nonprofit policy is all about protecting data the organization is responsible for. The apartment AUP is mostly about protecting a shared network from the people on it and protecting them from each other.

@@ -1,0 +1,61 @@
+= Object-Oriented Programming Assignments 1-2: Refactoring a Vending Machine into Classes
+:date: 2024-09-07
+:summary: Writing a terminal vending machine in Python with functions and tuples, then rebuilding it around a VendingMachine class and an Item class
+:series: Object-Oriented Programming
+:tags: python
+
+In the fall of 2024 I took Object-Oriented Programming, which was taught in Python. The first two assignments were the same program written twice: a terminal vending machine where you can buy an item, load a new item, remove one, or refill one. The first version used plain functions, and the second rebuilt it with classes. Doing the same program both ways is a pretty good way to see what objects actually buy you.
+
+== Version 1: Functions and tuples
+
+The first version had a function for each menu option, and the machine's contents were a list of tuples, one per item: `(name, price, amount)`. Most of the code was input validation. Every prompt sat in a `while True` loop with a `try`/`except` around it, so typing a letter where a number belongs just asks again instead of crashing:
+
+[source,python]
+----
+while True:
+    try:
+        user_input = int(input("1. Purchase an item\n2. Load a new item\n3. Remove an item\n4. Refill an item\n5. Quit\n\nEnter a number [1-5]: "))
+    except ValueError:
+        print('\nMust be a number 1-5!\n')
+        continue
+----
+
+Prices were read with Python's `decimal` module instead of as floats, since floats can't represent most money values exactly.
+
+The awkward part was the tuples. Tuples are immutable, so buying an item meant converting the tuple to a list, subtracting one from the amount, and converting it back:
+
+[source,python]
+----
+tmp_list = list(selected_item)
+tmp_list[2] -= 1
+selected_item = tuple(tmp_list)
+----
+
+Every function also had to remember that index 0 is the name, 1 is the price, and 2 is the amount. That works, but nothing in the code enforces it, and it's easy to get wrong.
+
+== Version 2: Classes
+
+The second version split the program into two classes. A `VendingMachine` owns the list of items and has a method for each action (`purchase_item`, `load_item`, `remove_item`, `refill_item`), and each item is an `Item` object instead of a tuple:
+
+[source,python]
+----
+class Item:
+    def __init__(self, name='insert_name_here', price=1.00, amount=10):
+        self.name = name
+        self.price = price
+        self.amount = amount
+
+    def set_price(self, price):
+        # As long as the price is inside the acceptable range, update the price
+        if 0 <= price <= 2.50:
+            self.price = price
+
+    def set_amount(self, amount):
+        # As long as the amount is inside the acceptable range, update the amount
+        if 20 >= amount >= 1:
+            self.amount = amount
+----
+
+This fixes both problems from the first version. `item.amount` says what it is, so there's no remembering which index is which, and an `Item` is mutable, so buying one is just changing its amount. The rules about what a valid price or amount is also moved into the setters, so they live in one place instead of being repeated in every function that touches an item. That's encapsulation in a nutshell: the object is responsible for keeping its own data valid.
+
+The menu and input validation stayed about the same, since that's about talking to the user rather than modeling the machine. But the logic for what the machine actually does moved into the class, and `main()` became mostly a loop that calls the right method for whatever the user picks.

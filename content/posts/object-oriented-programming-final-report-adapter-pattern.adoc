@@ -1,0 +1,85 @@
+= Object-Oriented Programming Final Report: The Adapter Pattern
+:date: 2024-12-11
+:summary: My final report on the adapter pattern, comparing object adapters and class adapters with small Python examples
+:series: Object-Oriented Programming
+:tags: python
+
+The final project for Object-Oriented Programming was a report explaining a common design pattern, with working code examples. I picked the adapter pattern.
+
+== What an adapter does
+
+The adapter pattern makes an existing interface look like a different one. The best real-world comparison is a travel power adapter. If you take an American device to Great Britain, it can't plug into the wall. The adapter doesn't change the device or the outlet. It sits between them, and the device works like nothing happened.
+
+In code, it's the same idea. You have an existing class with the behavior you need, but its methods don't match the interface the rest of your code expects, and maybe you can't or don't want to change its source. The adapter wraps it and translates.
+
+The usual names for the pieces are:
+
+* the *adaptee*, the existing class with the interface you have
+* the *target*, the interface you want
+* the *adapter*, which sits in between
+
+There are two ways to build one: the object adapter and the class adapter.
+
+== The object adapter
+
+An object adapter uses *composition*. It doesn't inherit from anything. Instead, it takes an adaptee object in its constructor, keeps a reference to it, and passes calls along:
+
+[source,python]
+----
+class Adaptee():
+    def invisible_method(self, data):
+        print(data)
+
+class Adapter():
+    def __init__(self, adaptee):
+        self.__adaptee = adaptee
+
+    # Name the method the same as the method in the target class
+    def visible_method(self, data):
+        self.__adaptee.invisible_method(data)
+----
+
+[source,python]
+----
+adaptee = Adaptee()
+adapter = Adapter(adaptee)
+adapter.visible_method("Hello World!")
+----
+
+Because it holds an object instead of inheriting from a class, an object adapter can wrap the adaptee or any subclass of it. It's loosely coupled and flexible. The trade-offs are that it takes more code, since every method has to be forwarded by hand, and it only works in one direction. It's also the only option in languages that don't support multiple inheritance.
+
+== The class adapter
+
+A class adapter uses *inheritance*, and specifically multiple inheritance. It inherits from both the target and the adaptee, so it already has the adaptee's methods and just has to expose them under the target's names:
+
+[source,python]
+----
+class Target():
+    def new_method(self, data):
+        pass
+
+class Adaptee():
+    def old_method(self, data):
+        print(data)
+
+class Adapter(Target, Adaptee):
+    def new_method(self, data):
+        self.old_method(data)
+----
+
+[source,python]
+----
+adapter = Adapter()
+adapter.new_method("Hello World!")
+----
+
+This is simpler. There's no adaptee instance to manage, the adapter can call or override any of the adaptee's methods directly, and it can adapt several interfaces at once. The downside is that it's tightly coupled to one specific adaptee class. It can't wrap a subclass the way an object adapter can, and it doesn't work well for third-party classes you don't control.
+
+== Which one to use
+
+* Use an *object adapter* when you only need a specific set of methods, when the adaptee might be subclassed, or when the language doesn't have multiple inheritance.
+* Use a *class adapter* when you want broad access to the adaptee's behavior, or need to override some of it, and you're fine being tied to that one class.
+
+Either way, the code using the adapter never knows anything changed. It just calls the interface it expects, which is the whole point.
+
+If you want to read more, link:https://refactoring.guru/design-patterns/adapter[Refactoring.Guru's adapter page^] and the adapter chapter of _Head First Design Patterns_ were my two main sources.
