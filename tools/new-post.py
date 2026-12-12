@@ -4,6 +4,10 @@
 Creates content/posts/<slug>.adoc and static/blog/posts/media/<slug>/.
 Nothing else needs touching: the Makefile picks the post up by wildcard and
 posts.json is regenerated from the document header at build time.
+
+Fill in :series: (e.g. Sysadmin 1) to group the post with the rest of that
+series, or leave it empty for a standalone post. :tags: is a comma-separated
+list (e.g. windows, dns) used by the tag filters on the blog page.
 """
 
 import os
@@ -17,6 +21,8 @@ BASE = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = """= {title}
 :date: {date}
 :summary: TODO: write a summary...
+:series:
+:tags:
 
 Write your content for {title} here.
 """

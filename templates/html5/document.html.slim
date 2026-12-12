@@ -32,11 +32,45 @@ html lang="en"
           h2.main-header = doctitle
         - if (attr? 'date')
           p.main-subheading = attr 'date'
+        - tags = (attr 'tags', '').split(',').map(&:strip).reject(&:empty?)
+        - unless tags.empty?
+          ul.post-tags
+            - tags.each do |tag|
+              li: a.tag-chip href="/blog/?tag=#{tag.downcase}" = tag.downcase
         - if (attr? 'content-id')
           div id=(attr 'content-id') class=(attr 'content-class', 'main-text')
             = content
         - else
           = content
+        - if (attr? 'posts-json') && File.exist?(attr 'posts-json')
+          ruby:
+            require 'json'
+            all_posts = JSON.parse(File.read(attr 'posts-json'))
+            this_post = all_posts.find { |p| p['slug'] == (attr 'docname') }
+            series = this_post && !this_post['series'].to_s.empty? ? this_post['series'] : nil
+            if series
+              part = this_post['series_part']
+              in_series = all_posts.select { |p| p['series'] == series }
+              prev_post = in_series.find { |p| p['series_part'] == part - 1 }
+              next_post = in_series.find { |p| p['series_part'] == part + 1 }
+              series_id = series.downcase.gsub(/[^a-z0-9]+/, '-').gsub(/^-|-$/, '')
+            end
+          - if series
+            nav#series-nav aria-label="series"
+              p.series-info
+                ' part #{part} of #{this_post['series_total']} in
+                a href="/blog/##{series_id}" = series
+              .series-links
+                - if prev_post
+                  a.series-link.series-prev href=prev_post['url']
+                    span.series-dir &larr; previous
+                    span.series-title = prev_post['title']
+                - else
+                  span.series-link.series-empty
+                - if next_post
+                  a.series-link.series-next href=next_post['url']
+                    span.series-dir next &rarr;
+                    span.series-title = next_post['title']
       #footer
         p.footer-text
           ' source:

@@ -1,0 +1,90 @@
+= Coursework Writeups and a Better Blog Page
+:date: 2026-12-11
+:summary: Putting this semester's labs and homework on the blog, what I left out of them, and reorganizing the blog page so it doesn't turn into a wall of posts
+:tags: meta, web
+
+At the end of the link:/blog/post/asciidoc-update/[AsciiDoc update] I said I'd start writing up the labs I do for school. Well, I did. The blog went from three posts to almost thirty this semester, and once all of them were up, the blog page turned into one very long scroll of cards. This post covers what got added, what I kept out of it, and what I changed so the blog is actually usable now.
+
+== What got added
+
+Almost everything I did for my classes this semester is now on here, grouped by class:
+
+Sysadmin 1:: Labs 1 through 7 and Homework 1 through 3. Windows Server 2025, from installing it all the way to Active Directory, DHCP, DNS, a print server, and an SSTP VPN. Everything runs on my own lab instead of VirtualBox: a FreeBSD box managed with link:https://sylve.io[Sylve^]. Starting with Lab 3, I ran every server as Server Core, so most of those posts are PowerShell instead of screenshots of wizards.
+
+Practical Cryptography:: Homework 1 through 6. Password entropy, ECB vs CBC, HTTPS with Let's Encrypt, PGP email, SSH, and a WireGuard VPN for my homelab.
+
+AWS Cloud Foundations:: Labs 2 through 5, plus Homework 1 from CYBR 3900, since it's the same material (a VPC, an EC2 web server, and EBS) built from scratch in the sandbox.
+
+AWS Cloud Security Foundations:: Labs 3.1 through 6.1. S3 bucket policies, security groups and NACLs, KMS, and CloudTrail with CloudWatch alarms.
+
+== What I left out
+
+These are writeups, not answer keys. I talk about what each assignment covered, how I approached it, and what I learned, but I didn't copy in graded answers. For the homework that's mostly written questions, I go over the topics instead of posting my responses.
+
+I also redacted anything that shouldn't be on the internet:
+
+* Private keys and passphrases. The SSH, PGP, and WireGuard posts show the public halves and the commands, never the secrets.
+* My classmates' details. The PGP homework involved swapping signed and encrypted email with a classmate, so their name and address are hidden.
+* Anything that's just an extra hint for someone scanning my stuff, like my WireGuard listen port and endpoint.
+
+== Reorganizing the blog page
+
+With twenty-something posts in one list, finding anything meant scrolling and squinting at titles. The posts themselves were fine, so the fix was all in how the list gets built.
+
+=== Series
+
+Each post can now say which series it belongs to in its header, next to the date and summary:
+
+[source,asciidoc]
+----
+= Sysadmin 1 Lab 3: Building an Active Directory Domain
+:date: 2026-10-04
+:summary: Standing up the rtsnetworking.local domain with a Windows 11 client, shared folders, Group Policy, and delegated permissions
+:series: Sysadmin 1
+:tags: windows, active-directory, access-control
+----
+
+`tools/gen-posts-json.py` already read these headers to build `posts.json`, so it just picks up two more attributes now. It also works out each post's place in its series: posts are sorted by date, then by filename, so Lab 2 comes before Lab 10. For the one case where that isn't enough (Homework 1 has the same date as Lab 5 but comes after it), there's an optional `:series-order:` to break the tie.
+
+On the blog page, every series is one collapsible card with a post count and the date of its newest post. Opening a card shows a compact list, just the date and the title, in reading order. Inside the card the series name gets trimmed off the front of each title, so "Sysadmin 1 Lab 3: ..." just reads "Lab 3: ...". Posts that aren't part of a series, like the link:/blog/post/brutus-sherlock-writeup/[Brutus writeup], keep the full cards with the summary under "other posts". Four cards and a few standalone posts is a lot easier to look at than thirty.
+
+=== Tags and search
+
+The `:tags:` line is a comma-separated list, and the blog page turns every tag into a chip at the top, with the most used ones first. Clicking a chip filters down to the posts with that tag, and clicking it again clears it. There's also a search box that matches against titles, summaries, series names, and tags as you type.
+
+While a filter is on, any series card with a match opens and shows only the matching posts, and series with nothing left disappear. The filter also goes into the URL, so something like link:/blog/?tag=dns[`/blog/?tag=dns`] is a link straight to every DNS post. It's all done in the browser with `posts.json`, so there's still no backend.
+
+=== Previous and next links
+
+Each post page now shows its tags under the date (they link back to the filtered blog page) and, if it's part of a series, ends with something like "part 3 of 10 in Sysadmin 1" and links to the previous and next post.
+
+Those links are rendered at build time, not by JavaScript. The slim document template reads `posts.json`, finds the current post by its `docname`, and looks up its neighbors in the series. That means posts now depend on `posts.json` in the Makefile, which could have meant rebuilding every post any time I fixed a typo. To avoid that, `posts.json` only gets replaced when its contents actually change:
+
+[source,makefile]
+----
+$(JSON): $(POST_SRC) tools/gen-posts-json.py
+	@mkdir -p $(@D)
+	python3 tools/gen-posts-json.py $(CONTENT)/posts > $@.tmp
+	@if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
+----
+
+Editing a post's body only rebuilds that post. Changing a header, or adding a post, rebuilds all of them so the links stay right.
+
+`tools/new-post.py` also adds empty `:series:` and `:tags:` lines to new posts now, so I don't forget them.
+
+== Bundler instead of system gems
+
+In the last update I installed asciidoctor and slim through portage. That works on my machine, but it ties the build to whatever versions Gentoo has, and it's one more thing to remember on any other box I build on. The site now has a `Gemfile` with asciidoctor and slim, and Bundler installs them into `vendor/bundle` inside the repo instead of system-wide:
+
+[source,console]
+----
+$ bundle config set --local path vendor/bundle
+$ bundle install
+----
+
+The Makefile runs asciidoctor through Bundler, so every build uses the versions pinned in `Gemfile.lock`:
+
+[source,makefile]
+----
+ASCIIDOCTOR := bundle exec asciidoctor
+----

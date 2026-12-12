@@ -1,0 +1,104 @@
+= AWS Cloud Security Foundations Lab 5.1: Encrypting Data at Rest with AWS KMS
+:date: 2026-12-07
+:summary: Creating a KMS key, encrypting an S3 object and an EC2 root volume with it, and seeing what happens when the key is disabled
+:series: AWS Cloud Security Foundations
+:tags: aws, encryption, storage
+
+Lab 5.1 of Cloud Security Foundations is about encryption at rest with AWS Key Management Service (KMS). You create a key, use it to encrypt an object in S3 and the root volume of an EC2 instance, watch the key being used in CloudTrail, and then disable the key to see everything that depends on it stop working.
+
+No screenshots for this one, so it's my notes.
+
+== The setup
+
+The lab starts with two unencrypted resources:
+
+* an S3 bucket with `imagebucket` in its name, and
+* an EC2 instance called `LabInstance` with an unencrypted root EBS volume.
+
+== Creating the key
+
+In the KMS console, I created a *customer managed key*:
+
+[cols="1,1"]
+|===
+|Setting |Value
+
+|Key type |Symmetric
+|Alias |`MyKMSKey`
+|Key administrators |the lab's `voclabs` role
+|Key users |the lab's `voclabs` role
+|===
+
+The split between *administrators* and *users* is a nice separation-of-duties feature. Administrators can manage the key (change its policy, disable it, schedule it for deletion), while users can actually encrypt and decrypt with it. In a real account, those would usually be different people.
+
+The key itself never leaves KMS. What services actually encrypt your data with is a *data key*, and this is called *envelope encryption*:
+
+. A service like S3 asks KMS for a data key.
+. KMS generates one and returns it twice: once in plaintext and once encrypted under `MyKMSKey`.
+. The service encrypts the data with the plaintext data key, throws the plaintext copy away, and stores the encrypted copy alongside the data.
+. To decrypt later, the service sends the encrypted data key back to KMS, KMS decrypts it with `MyKMSKey`, and the service uses it to decrypt the data.
+
+The upshot is that whoever controls the KMS key controls access to the data, no matter where the data itself ends up.
+
+== Encrypting an S3 object
+
+I uploaded the lab's sample image (`clock.png`) to the bucket, and under *Server-side encryption settings* picked *SSE-KMS* with `MyKMSKey`. The object's properties then showed SSE-KMS encryption with my key.
+
+== Trying to access it publicly
+
+Next, the lab has you try to break in through the front door. Pasting the object's URL into a browser gave `Access Denied`, since S3's *Block all public access* setting is on by default.
+
+So I turned it off: disabled *Block all public access* on the bucket, enabled ACLs under *Object Ownership*, and used *Make public using ACL* on the object. In a real account, this is exactly the kind of misconfiguration that leads to data leaks.
+
+Reloading the URL now gave a *different* error, `InvalidArgument`, with the message:
+
+[source]
+----
+Requests specifying Server Side Encryption with AWS KMS managed keys require AWS Signature Version 4.
+----
+
+The object was public, but it still couldn't be read, because decrypting it means S3 has to call KMS on behalf of the requester, and an anonymous request has no identity for KMS to authorize. This was my favorite part of the lab: the encryption still protected the data even after the access controls were deliberately broken.
+
+== Accessing it the right way
+
+Choosing *Open* on the object from inside the S3 console worked fine. The URL it opened was a *presigned* URL, full of `X-Amz-` query parameters carrying Signature Version 4 credentials from my console session. With a real identity attached, S3 could ask KMS to decrypt the data key, and the image loaded.
+
+== Watching KMS in CloudTrail
+
+In CloudTrail's *Event history*, filtering by event source `kms.amazonaws.com` showed the key at work:
+
+* `GenerateDataKey`: from the upload, when S3 asked for a new data key to encrypt the object.
+* `Decrypt`: from opening the object, when S3 asked KMS to decrypt the data key.
+
+Each event record includes who made the request, which key was used (the key ID matches `MyKMSKey`), and which S3 object was involved. Since every use of a KMS key is logged, CloudTrail gives you a full audit trail of who decrypted what and when.
+
+== Encrypting an existing root volume
+
+You can't just flip an existing EBS volume to encrypted. Instead, the process is:
+
+. Stop `LabInstance`.
+. Snapshot its root volume (I tagged it `Unencrypted Root Volume`).
+. Create a new volume from that snapshot, in the *same Availability Zone* as the instance, with *Encrypt this volume* checked and `MyKMSKey` selected.
+. Detach the old unencrypted root volume.
+. Attach the new encrypted volume to the instance as `/dev/xvda`, the device name the instance expects its root volume on.
+
+After that, the instance's *Storage* tab showed the root volume as encrypted, with `MyKMSKey`'s ID. Snapshotting is the key step, because a snapshot can be turned into an encrypted volume (or copied as an encrypted snapshot) even when the original wasn't.
+
+== Disabling the key
+
+The last task shows how much power the key has. I disabled `MyKMSKey`, then:
+
+* *Started `LabInstance`*: it went to *Pending* and then right back to *Stopped*.
+* *Opened the S3 object from the console*: the same *Open* that worked before now failed with a `KMS.DisabledException` error.
+
+Back in CloudTrail, the events lined up:
+
+* `DisableKey`, from me disabling the key.
+* `StartInstances`, which actually *succeeded* as an API call.
+* `CreateGrant`, with an error. When the instance started, EC2 tried to get permission from KMS to decrypt the volume's data key, and KMS refused because the key was disabled. Without the data key, the volume can't be read, so the instance can't boot.
+
+Re-enabling the key and starting the instance again brought it straight back to *Running*.
+
+== Takeaways
+
+Disabling a key is effectively a kill switch for every piece of data encrypted with it, across services, without touching the data itself. That's great for incident response (if a key might be compromised, you can cut off access instantly) and terrifying if it happens by accident. Deleting a key is even worse, which is why KMS makes you wait at least 7 days before a scheduled deletion actually happens. Encrypted data with a deleted key is just gone.

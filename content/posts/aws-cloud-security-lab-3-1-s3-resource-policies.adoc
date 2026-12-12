@@ -1,0 +1,90 @@
+= AWS Cloud Security Foundations Lab 3.1: Securing an S3 Bucket with Resource-Based Policies
+:date: 2026-11-11
+:summary: Comparing identity-based policies, role assumption, and S3 bucket policies to see how AWS decides who can access a bucket
+:series: AWS Cloud Security Foundations
+:tags: aws, access-control, storage
+
+This is the first of my posts on the AWS Academy Cloud Security Foundations labs. Lab 3.1 is about IAM, and specifically the difference between *identity-based* policies (attached to users, groups, and roles) and *resource-based* policies (attached to the resource itself, like an S3 bucket policy). The whole lab is about trying things, getting `Access Denied`, and working out which policy is responsible.
+
+As with the other AWS posts, I don't have screenshots, so this is a write-up of what I did and what I learned.
+
+== The setup
+
+Instead of the usual lab console login, this lab has you sign in as a restricted IAM user called `devuser`. The environment comes with:
+
+[cols="1,2"]
+|===
+|Resource |Notes
+
+|`devuser` |IAM user, member of `DeveloperGroup`
+|`DeveloperGroupPolicy` |The group's identity-based policy
+|`BucketsAccessRole` |An IAM role that `devuser` is allowed to assume
+|`bucket1`, `bucket2`, `bucket3` |S3 buckets (each with a random suffix) holding some image files
+|===
+
+== Poking around as devuser
+
+The first task is just seeing what `devuser` can and can't do. Pretty much everything in EC2 fails with "not authorized" errors, and in S3, all three buckets show "Insufficient permissions".
+
+Reading `DeveloperGroupPolicy` explains it. It allows some read-level IAM actions and some *bucket-level* S3 actions, but no EC2 actions and no *object-level* S3 actions. That difference turned out to matter right away:
+
+* Creating a new bucket of my own *worked*, since `s3:CreateBucket` is a bucket-level action.
+* Uploading a file into that bucket *failed*, since `s3:PutObject` is an object-level action and the policy doesn't allow it.
+
+So I could make a bucket that I couldn't put anything in. A good reminder that in IAM everything is denied by default, and you only get exactly the actions a policy lists.
+
+== Assuming a role
+
+Downloading an image from `bucket1` or `bucket2` as `devuser` failed with `AccessDenied`. The next step was using *Switch role* in the console to assume `BucketsAccessRole`. The role has two policies:
+
+* `GrantBucket1Access`, which allows `s3:GetObject`, `s3:ListBucket`, and listing on `bucket1` and its objects (but not `s3:PutObject`)
+* `ListAllBucketsPolicy`, which allows `s3:ListAllMyBuckets`
+
+With the role assumed, downloading from `bucket1` worked. But the IAM *User groups* page, which `devuser` could open, suddenly failed. When you assume a role, you don't add the role's permissions to your own. You *swap* to the role's permissions for that session. Switching back to `devuser` made IAM work again.
+
+The role's *trust policy* is what lets `devuser` assume it in the first place. It's a separate policy on the role that says who is allowed to call `sts:AssumeRole` on it.
+
+== The surprise in bucket2
+
+Still as `BucketsAccessRole`, I tried uploading a file to `bucket2`. Nothing in the role's policies allows writing to `bucket2`, so I expected it to fail. It worked.
+
+The reason was `bucket2`'s *bucket policy*. It had two statements, roughly:
+
+[source,json]
+----
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "S3Write",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::<account-id>:role/BucketsAccessRole" },
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::<bucket2>/*"
+    },
+    {
+      "Sid": "ListBucket",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::<account-id>:role/BucketsAccessRole" },
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::<bucket2>"
+    }
+  ]
+}
+----
+
+Unlike an identity-based policy, a resource-based policy has a `Principal` element, because it's saying *who* gets access to *this* resource. Within the same account, AWS combines both kinds of policies: if either the identity-based policy or the resource-based policy allows the action, and nothing explicitly denies it, the request is allowed. So the bucket policy granted access the role's own policies never mentioned.
+
+== The challenge: bucket3
+
+The challenge was to upload a file to `bucket3`. As `devuser` it fails, and `devuser` can't even read the bucket policy to find out why. Assuming `BucketsAccessRole` let me *read* the policy, and it turned out that `bucket3`'s policy grants `s3:GetObject`, `s3:PutObject`, and `s3:ListBucket` to a *different* role, not `BucketsAccessRole`. The fix was to switch to the role the bucket policy actually names, and then the upload worked.
+
+== Takeaways
+
+The mental model I came away with for how AWS evaluates a request (in a single account) is:
+
+. Everything starts as an implicit deny.
+. An explicit `Deny` in any policy always wins.
+. Otherwise, an `Allow` in *either* an identity-based policy or a resource-based policy is enough.
+
+The practical lesson is that when you're auditing who can access something, looking at users' and roles' policies isn't enough. You also have to read the policy on the resource, because it can quietly grant access to principals whose own policies don't mention it at all.

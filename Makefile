@@ -11,7 +11,7 @@ TEMPLATES := templates
 
 DEPLOY_DIR := /var/www/arthurtaft.net/
 
-ASCIIDOCTOR := asciidoctor
+ASCIIDOCTOR := bundle exec asciidoctor
 ADOC_FLAGS  := -T $(TEMPLATES) -E slim --failure-level=WARN \
                -a site-name=arthurtaft.net \
                -a site-url=https://arthurtaft.net \
@@ -21,7 +21,8 @@ ADOC_FLAGS  := -T $(TEMPLATES) -E slim --failure-level=WARN \
 
 # extra attributes applied only to blog posts
 POST_FLAGS := -a content-id=article-content -a paragraph-role= \
-              -a heading-offset=1 -a h2-role=article-header -a h3-role=article-subheading
+              -a heading-offset=1 -a h2-role=article-header -a h3-role=article-subheading \
+              -a posts-json=$(SITE)/blog/posts/posts.json
 
 # ---- sources -------------------------------------------------------------
 PAGE_SRC  := $(filter-out $(CONTENT)/index.adoc,$(wildcard $(CONTENT)/*.adoc))
@@ -68,7 +69,8 @@ $(INDEX): $(CONTENT)/index.adoc $(TPL)
 	$(ASCIIDOCTOR) $(ADOC_FLAGS) -a page-path=/ -o $@ $<
 
 # blog posts -> /blog/post/<slug>/index.html
-$(SITE)/blog/post/%/index.html: $(CONTENT)/posts/%.adoc $(TPL)
+# posts read posts.json for their series previous/next links
+$(SITE)/blog/post/%/index.html: $(CONTENT)/posts/%.adoc $(TPL) $(JSON)
 	@mkdir -p $(@D)
 	$(ASCIIDOCTOR) $(ADOC_FLAGS) $(POST_FLAGS) -a page-path=/blog/post/$*/ -o $@ $<
 
@@ -87,10 +89,13 @@ $(SITE)/%: $(STATIC)/%
 	@mkdir -p $(@D)
 	cp $< $@
 
-# post index consumed by /scripts/blog.js
+# post index consumed by /scripts/blog.js and the post template. Only replace
+# it when its content changes, so editing a post's body does not rebuild
+# every other post.
 $(JSON): $(POST_SRC) tools/gen-posts-json.py
 	@mkdir -p $(@D)
-	python3 tools/gen-posts-json.py $(CONTENT)/posts > $@
+	python3 tools/gen-posts-json.py $(CONTENT)/posts > $@.tmp
+	@if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
 
 .PHONY: all
 all:

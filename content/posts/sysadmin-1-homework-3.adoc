@@ -1,0 +1,83 @@
+= Sysadmin 1 Homework 3: Hosting a Site on IIS
+:date: 2026-12-06
+:summary: Standing up an IIS website with a DNS record, plus scenarios on VPNs, certificates, iSCSI, and failover clustering
+:series: Sysadmin 1
+:tags: windows, web, dns
+
+The final homework had two halves: a short hands-on task deploying an internal website on IIS, and a set of scenario questions covering the last few modules of the course (VPNs, certificates, IIS, iSCSI, and failover clustering).
+
+== Part A: an IIS website
+
+The goal was to host a simple page at `http://hw3.rtsnetworking.local` on `RTS-DC1`. Running IIS on a domain controller is something you wouldn't do in production, but it keeps the lab small.
+
+The site setup:
+
+[cols="1,1"]
+|===
+|Setting |Value
+
+|Site and app pool |`RTS-HW3`
+|Content |`C:\inetpub\RTS-HW3\index.html`
+|Binding |HTTP, `192.168.1.250`, port 80
+|Host name |`hw3.rtsnetworking.local`
+|===
+
+The host name binding is what lets more than one site share the same IP and port: IIS looks at the `Host` header in each request to decide which site gets it. The page itself is a small HTML file, and the folder needs read permissions for `IUSR`, the identity used for anonymous access.
+
+.the rts-hw3 site binding
+image::/blog/posts/media/sysadmin-1-homework-3/iis-binding.png[the rts-hw3 site binding]
+
+Next was an A record, `hw3`, in the `rtsnetworking.local` zone, pointing at `192.168.1.250`:
+
+.resolving hw3.rtsnetworking.local
+image::/blog/posts/media/sysadmin-1-homework-3/dns-record.png[resolving hw3.rtsnetworking.local]
+
+Then I tested it with `Invoke-WebRequest`, which came back with a `200` and my page:
+
+[source,powershell]
+----
+$response = Invoke-WebRequest -Uri "http://hw3.rtsnetworking.local" -UseBasicParsing
+$response.StatusCode
+$response.Content
+----
+
+.http 200 and the page content
+image::/blog/posts/media/sysadmin-1-homework-3/invoke-webrequest.png[http 200 and the page content]
+
+If you look closely, there are three weird characters (`ï»¿`) right before `<!DOCTYPE html>`. That's the UTF-8 byte order mark, shown as if it were Latin-1 text. A lot of Windows tooling adds one, including Windows PowerShell 5.1 when you write a file with `-Encoding UTF8`. Browsers handle it fine, but it's an easy thing to trip over.
+
+== Part B: scenarios
+
+=== VPN connects, but the share doesn't open
+
+This follows on from link:/blog/post/sysadmin-1-lab-7-sstp-vpn/[Lab 7]. If the SSTP tunnel is up but the share won't open, I'd look at three things:
+
+. *Routing and addressing*: did the client get an address from the RRAS pool, and does it have a route to the internal subnet? Check `ipconfig` and `route print`, then `Test-NetConnection` to port 445.
+. *Name resolution*: if `+\\RTS-VPN1+` fails but `+\\<IP address>+` works, the VPN client isn't getting the internal DNS server.
+. *Permissions and firewall*: the share/NTFS permissions, and whether the SMB-In firewall rule allows the VPN client range. Fix the rule, don't turn the firewall off.
+
+=== Certificate warnings on personal laptops
+
+Domain-joined machines trust the internal CA because Group Policy puts its root certificate in their trusted root store. Personal laptops never get that root, so they can't build a trusted chain, even though the site's certificate is perfectly valid. The secure fix is distributing the root (and any intermediate) through MDM or a documented manual import where users verify the thumbprint, and making sure the CRL/AIA locations are reachable. If the sites have to work for unmanaged devices, use a publicly trusted certificate for them. And never tell users to click through the warning.
+
+=== A new IIS site that errors out
+
+If DNS is fine but the site still doesn't work, the usual suspects are:
+
+* *Bindings and site state*: a typo in the host name or a conflicting binding can leave the site stopped.
+* *The application pool*: if it's stopped, you get HTTP 503. Check Event Viewer for why.
+* *Content and permissions*: a wrong path gives 404, a missing default document gives 403.14, and missing NTFS read permissions for `IUSR` give 401.3.
+
+The IIS logs in `C:\inetpub\logs\LogFiles` give you the exact status and substatus code, which narrows it down quickly.
+
+=== Shared storage with iSCSI
+
+To give two servers storage that shows up as a local disk, install the iSCSI Target Server role on a storage server, create a virtual disk and target there, and restrict access to the two servers' initiator IQNs with CHAP. Each server then connects with the built-in iSCSI Initiator, and the LUN appears in Disk Management like a local disk. The big catch: NTFS and ReFS aren't cluster-aware on their own, so two servers writing to the same volume will corrupt it. Either give each server its own LUN, or put them in a failover cluster that controls disk ownership (or uses Cluster Shared Volumes). iSCSI traffic should also get its own network, ideally with MPIO for redundant paths.
+
+=== A node fails in a two-node cluster
+
+When `RTS-SVR1` stops sending heartbeats, `RTS-SVR2` notices within a few seconds. With the file share witness, `RTS-SVR2` still holds two of the three votes, so the cluster keeps quorum instead of shutting down to avoid a split brain. The file server role fails over: `RTS-SVR2` takes ownership of the shared disk and brings up the IP, network name, and file server. Clients keep using the same name and reconnect after a short pause. Dynamic quorum then adjusts the vote count to drop the failed node, so `RTS-SVR2` can keep going on its own until `RTS-SVR1` comes back.
+
+== Wrapping up the class
+
+That wraps up the labs and homework for Sysadmin 1. Going from a blank VM in link:/blog/post/sysadmin-1-lab-1-installing-windows-server/[Lab 1] to a domain with DHCP, DNS, a print server, a VPN, and a website covered a lot of ground in one semester.

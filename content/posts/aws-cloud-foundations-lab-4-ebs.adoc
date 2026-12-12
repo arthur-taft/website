@@ -1,0 +1,91 @@
+= AWS Cloud Foundations Lab 4: Working with EBS
+:date: 2026-10-07
+:summary: Creating, attaching, formatting, and mounting an EBS volume, then backing it up with a snapshot and restoring a deleted file from it
+:series: AWS Cloud Foundations
+:tags: aws, storage
+
+Lab 4 of AWS Cloud Foundations is all about Elastic Block Store (EBS), the block storage that sits behind EC2 instances. In link:/blog/post/aws-cloud-foundations-lab-3-ec2/[Lab 3] I resized a root volume. This lab goes further: you add a brand new volume to an instance, make it usable from inside Linux, back it up with a snapshot, and then use that snapshot to get back a file you deleted.
+
+Same as the other AWS lab posts, I don't have screenshots for this one, so it's commands and notes.
+
+== Creating and attaching the volume
+
+The lab starts with an instance called `Lab` already running. In the EC2 console under *Elastic Block Store > Volumes*, I created a new volume:
+
+[cols="1,1"]
+|===
+|Setting |Value
+
+|Name |`My Volume`
+|Type |General Purpose SSD (`gp2`)
+|Size |1 GiB
+|Availability Zone |the same AZ as the `Lab` instance
+|===
+
+The AZ is the one setting you can't get wrong. An EBS volume lives in exactly one Availability Zone and can only be attached to instances in that same AZ. Then I used *Actions > Attach volume* to attach `My Volume` to `Lab` as `/dev/sdf`.
+
+== Making it usable in Linux
+
+Attaching the volume is like plugging a blank hard drive into a server. The OS can see it, but there's no filesystem on it and nothing is mounted. After connecting to the instance with EC2 Instance Connect, `df -h` only showed the root volume, so the next steps were:
+
+[source,bash]
+----
+# put an ext3 filesystem on the new volume
+sudo mkfs -t ext3 /dev/sdf
+
+# make a mount point and mount it
+sudo mkdir /mnt/data-store
+sudo mount /dev/sdf /mnt/data-store
+
+# mount it again automatically after a reboot
+echo "/dev/sdf   /mnt/data-store ext3 defaults,noatime 1 2" | sudo tee -a /etc/fstab
+cat /etc/fstab
+
+# confirm it's mounted
+df -h
+----
+
+The `/etc/fstab` line is what keeps the mount around after a reboot. Without it, the volume and its data would still be there, but it wouldn't be mounted until someone ran `mount` again. In a real setup, I'd use the volume's UUID (from `blkid`) instead of the device name, since device names aren't guaranteed to stay the same, and I'd add `nofail` so the instance still boots if the volume is ever missing.
+
+Then I wrote a test file to the new volume:
+
+[source,bash]
+----
+sudo sh -c "echo some text has been written > /mnt/data-store/file.txt"
+cat /mnt/data-store/file.txt
+----
+
+== Taking a snapshot
+
+Back in the console, I selected `My Volume` and chose *Actions > Create snapshot*, with the name `My Snapshot`. A snapshot is a point-in-time backup of the whole volume, stored in S3 behind the scenes (you never see it in a bucket). Snapshots are incremental: the first one copies every block that's in use, and later snapshots of the same volume only store the blocks that changed since the last one, which keeps them cheap.
+
+Once the snapshot was started, I "accidentally" deleted the file:
+
+[source,bash]
+----
+sudo rm /mnt/data-store/file.txt
+ls /mnt/data-store/
+----
+
+== Restoring from the snapshot
+
+You don't restore a snapshot *onto* an existing volume. Instead, you create a new volume from it. I chose *Create volume from snapshot* on `My Snapshot`, named the new volume `Restored Volume`, kept it in the same AZ, and attached it to `Lab` as `/dev/sdg`. Since it's a copy of a volume that already had a filesystem, there's no `mkfs` this time (running it would wipe the data I was trying to recover). It just needs a mount point:
+
+[source,bash]
+----
+sudo mkdir /mnt/data-store2
+sudo mount /dev/sdg /mnt/data-store2
+ls /mnt/data-store2/
+----
+
+And `file.txt` was back, with its original contents, while the original volume stayed exactly as it was. That's the nice part about this approach: you can pull back one file from the backup without rolling the whole volume back and losing everything written since.
+
+== Takeaways
+
+The main things I took away from this lab:
+
+* An EBS volume is basically a network-attached hard drive. AWS handles the hardware and replication within the AZ, but formatting, mounting, and `fstab` are still your job inside the OS.
+* Volumes are tied to one Availability Zone, while snapshots aren't, so a snapshot is also how you'd move a volume's data to another AZ.
+* Restoring from a snapshot means creating a new volume, which makes recovering a single file safe and easy.
+
+This lab came right before my first homework for the class, which had me build an EBS volume and snapshot again without step-by-step instructions. I wrote that up in link:/blog/post/cybr-3900-homework-1-aws-web-server/[CYBR 3900 Homework 1].

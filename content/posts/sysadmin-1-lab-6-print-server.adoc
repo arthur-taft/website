@@ -1,0 +1,146 @@
+= Sysadmin 1 Lab 6: Building a Print Server
+:date: 2026-12-02
+:summary: Deploying a domain-joined Windows print server with group-based permissions, printer priorities, and printer pooling, all without a real printer
+:series: Sysadmin 1
+:tags: windows, active-directory, access-control
+
+Lab 6 adds a third server to the environment: a dedicated print server, `RTS-PRINT1`. The fun twist is that there's no actual printer involved. Everything prints to the `NUL` port, which quietly throws the output away, so you can practice the whole print-server workflow without wasting any paper.
+
+The lab is also careful about where the Print Server role goes. It goes on its own server, not on the domain controller. The Print Spooler has a long history of serious vulnerabilities (PrintNightmare being the famous one), and Microsoft's guidance is to keep it off DCs.
+
+== Making sure the domain still works
+
+Before adding anything, I made sure the existing setup was healthy: the client could still resolve `RTS-DC1.rtsnetworking.local` and ping it.
+
+.client resolving and pinging the dc
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/dc-check.png[client resolving and pinging the dc]
+
+== The new server
+
+`RTS-PRINT1` is a fresh Windows Server 2025 Server Core VM in Sylve, with 4GB of RAM, 4 vCPUs, and a 60GB disk.
+
+.rts-print1 storage
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/vm-storage.png[rts-print1 storage]
+
+.rts-print1 cpu and memory
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/vm-resources.png[rts-print1 cpu and memory]
+
+.rts-print1 named in sconfig
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/sconfig-name.png[rts-print1 named in sconfig]
+
+It gets a static address, `192.168.1.252`, which is outside the DHCP scope from link:/blog/post/sysadmin-1-lab-4-dhcp/[Lab 4], with `RTS-DC1` for DNS. Then it joins the domain.
+
+.rts-print1 ip configuration
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/static-ip.png[rts-print1 ip configuration]
+
+.rts-print1 joined to rtsnetworking.local
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/domain-joined.png[rts-print1 joined to rtsnetworking.local]
+
+== Installing the Print Server role
+
+The role is under Print and Document Services. Installing it and checking that the spooler is running:
+
+[source,powershell]
+----
+Install-WindowsFeature Print-Server -IncludeManagementTools
+Get-WindowsFeature -Name Print-Server
+Get-Service -Name Spooler
+----
+
+.print server role installed
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/role-install.png[print server role installed]
+
+.print-server feature installed
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/feature-installed.png[print-server feature installed]
+
+.print spooler running
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/spooler-running.png[print spooler running]
+
+== A printer that doesn't exist
+
+The first printer, `RTS-Office`, uses the `Generic / Text Only` driver and the `NUL:` port, and it's shared as `RTS-Office`.
+
+Getting that driver onto the server took some extra work. The handout calls it a "built-in" driver, and on Desktop Experience it is, but Server Core doesn't ship with it. To get it, I:
+
+. Mounted the Windows Server 2025 install ISO on `RTS-PRINT1`.
+. Mounted the *Desktop Experience* image from the ISO's `install.wim` with `Mount-WindowsImage`, so I could browse its files.
+. Copied the `Generic / Text Only` driver files out of that image onto the VM.
+. Installed the driver from those files.
+
+Once the driver was installed, creating the printer and sharing it worked just like the handout describes.
+
+.rts-office driver and port
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/printer-driver-port.png[rts-office driver and port]
+
+.rts-office shared
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/printer-shared.png[rts-office shared]
+
+== Permissions through groups
+
+Printer permissions come in three levels:
+
+* *Print*: send jobs and manage your own jobs
+* *Manage documents*: manage everyone's jobs in the queue
+* *Manage this printer*: change the printer itself (drivers, ports, sharing, permissions)
+
+I created two global security groups in the `CYBR2650` OU, `RTS-PrintUsers` (with `testuser` in it) and `RTS-PrintManagers` (with my account in it).
+
+.the two print groups
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/print-groups.png[the two print groups]
+
+`RTS-PrintUsers` got *Print* only, and `RTS-PrintManagers` got *Print* and *Manage documents*. Neither group gets *Manage this printer*. That stays with Administrators.
+
+.rts-printusers permissions
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/printusers-perms.png[rts-printusers permissions]
+
+.rts-printmanagers permissions
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/printmanagers-perms.png[rts-printmanagers permissions]
+
+== Printing from the client
+
+On `RTS-CLIENT1`, signed in as `testuser`, I browsed to `+\\RTS-PRINT1+` and connected to `RTS-Office`. Installing a shared printer's driver needs admin approval on modern Windows (another post-PrintNightmare change), so expect an elevation prompt here. The lab is clear that you should approve it with an admin account instead of loosening the Point and Print policies.
+
+.rts-office shared from rts-print1
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/client-connected.png[rts-office shared from rts-print1]
+
+To prove the job really made it to the server, I paused the queue on `RTS-PRINT1` before printing a test page from Notepad. The job sat in the queue where I could see it, and once I resumed printing, it went straight into `NUL` and vanished.
+
+.the test job waiting in the paused queue
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/queued-job.png[the test job waiting in the paused queue]
+
+== Priorities
+
+Printer priority works by creating two queues for the same physical printer. `RTS-Office` gets priority 20, and a second queue, `RTS-Manager`, gets priority 90, with the same driver and port. When jobs from both queues are waiting, the higher priority queue goes first. It doesn't make the printer itself any faster, it just lets managers skip the line. Only `RTS-PrintManagers` can print to `RTS-Manager`.
+
+.rts-office at priority 20
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/office-priority.png[rts-office at priority 20]
+
+.rts-manager at priority 90
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/manager-priority.png[rts-manager at priority 90]
+
+== Pooling
+
+Printer pooling is the opposite idea: one queue that spreads jobs across several identical printers. Since we don't have any printers, the lab uses two TCP/IP ports pointed at `192.0.2.10` and `192.0.2.11`. Those come from `192.0.2.0/24` (TEST-NET-1), which is reserved for documentation, so nothing is actually there.
+
+[source,powershell]
+----
+Add-PrinterPort -Name "RTS-Pool-PortA" -PrinterHostAddress "192.0.2.10"
+Add-PrinterPort -Name "RTS-Pool-PortB" -PrinterHostAddress "192.0.2.11"
+----
+
+.the two pool ports
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/pool-ports.png[the two pool ports]
+
+A third printer, `RTS-Pool-Demo`, uses both ports with "Enable printer pooling" checked. It isn't shared, and you can't really test it, since there's nothing on the other end of those ports.
+
+.printer pooling enabled across both ports
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/pool-enabled.png[printer pooling enabled across both ports]
+
+== Final state
+
+`Get-Printer` shows all three: the two shared queues on `NUL:` and the unshared pool on its two TCP/IP ports.
+
+.all three printers on rts-print1
+image::/blog/posts/media/sysadmin-1-lab-6-print-server/final-printers.png[all three printers on rts-print1]
+
+Print servers aren't the most glamorous topic, but a lot of this lab was about doing it securely: keeping the spooler off the DC, giving out permissions through groups, and not weakening driver installation policies just to make a connection work.

@@ -1,0 +1,107 @@
+= Practical Cryptography Homework 5: More Than Logins with SSH
+:date: 2026-11-19
+:summary: Host keys, key-based login with ssh-agent, local port forwarding, and copying files with scp and sftp
+:series: Practical Cryptography
+:tags: encryption, linux, networking
+
+Most people only use SSH to get a shell on another machine, but it can do a lot more than that. For this homework, my professor set up an Ubuntu server with an account for each of us. The password for that account came in the PGP-encrypted email from link:/blog/post/practical-cryptography-homework-4-pgp-email/[Homework 4].
+
+== Host keys
+
+The first time you connect to a server, SSH shows you the server's host key fingerprint and asks if you trust it. The assignment listed the fingerprint we should expect, so we could check it before saying yes.
+
+The host key is how the server proves who it is. During the handshake, the server signs the key exchange with its private host key, and the client checks that signature against the public key it has on record. If the fingerprint you're shown doesn't match the one you expect, either the server's keys were regenerated, or you aren't talking to the server you think you are, which is exactly what a man-in-the-middle attack would look like. After you accept it once, the key is saved in `~/.ssh/known_hosts`, and SSH will warn you loudly if it ever changes.
+
+After logging in with my password, I ran a simple admin command to check free disk space:
+
+.free disk space on the server
+image::/blog/posts/media/practical-cryptography-homework-5-ssh/df.png[free disk space on the server]
+
+== Key-based login
+
+Passwords can be guessed, phished, and reused. Keys are much better. I generated an Ed25519 keypair, protected with a passphrase:
+
+.generating an ed25519 key
+image::/blog/posts/media/practical-cryptography-homework-5-ssh/ssh-keygen.png[generating an ed25519 key]
+
+The passphrase encrypts the private key on disk, so a stolen key file isn't enough on its own. The downside is typing it every time, which is what `ssh-agent` is for. It holds the decrypted key in memory for the session, so you only type the passphrase once:
+
+[source,bash]
+----
+eval "$(ssh-agent -s)"
+ssh-add hw-5
+----
+
+.adding the key to the agent
+image::/blog/posts/media/practical-cryptography-homework-5-ssh/ssh-add.png[adding the key to the agent]
+
+Then `ssh-copy-id` copies the _public_ key to the server and adds it to `~/.ssh/authorized_keys`. This is the last time I needed the account password:
+
+.copying the public key to the server
+image::/blog/posts/media/practical-cryptography-homework-5-ssh/ssh-copy-id.png[copying the public key to the server]
+
+.logging in with the key
+image::/blog/posts/media/practical-cryptography-homework-5-ssh/key-login.png[logging in with the key]
+
+And here's the key in `authorized_keys` on the server. It's the same public key, with the same comment, as the one I generated:
+
+.the key in authorized_keys
+image::/blog/posts/media/practical-cryptography-homework-5-ssh/authorized-keys.png[the key in authorized_keys]
+
+With key login, the server never sees anything secret. It sends a challenge, my client signs it with the private key, and the server checks the signature with the public key in `authorized_keys`. There's nothing for a fake server to capture and replay.
+
+== Local port forwarding
+
+My professor also ran a web server on port 80 of the same machine, but behind a firewall, so it couldn't be reached directly. That's a pretty common setup for something like a development server. SSH can tunnel through it with a command like this:
+
+[source,bash]
+----
+ssh -i hw-5 -L 9999:localhost:80 arthurtaft@sshtest.drsagers.org
+----
+
+`-L 9999:localhost:80` tells SSH to listen on port 9999 on my machine and forward anything that connects there through the encrypted SSH connection, out to `localhost:80` _from the server's point of view_. The firewall only sees SSH traffic, and the web server sees a connection coming from its own machine.
+
+.the hidden web server, on my localhost:9999
+image::/blog/posts/media/practical-cryptography-homework-5-ssh/local-tunnel.png[the hidden web server, on my localhost:9999]
+
+== scp
+
+`scp` copies files over SSH. I made a text file and copied it to my home directory on the server:
+
+[source]
+----
+❯ scp -i hw-5 arthurtaft.txt arthurtaft@sshtest.drsagers.org:~/
+arthurtaft.txt                                100% 1276    28.1KB/s   00:00
+----
+
+To check that it arrived intact, I used `ssh` to run `cat` on the server and piped the output into `diff` on my machine. The `-` tells `diff` to read the second file from standard input:
+
+[source,bash]
+----
+ssh -i hw-5 arthurtaft@sshtest.drsagers.org cat /home/arthurtaft/arthurtaft.txt | diff arthurtaft.txt -
+----
+
+.diff with no output
+image::/blog/posts/media/practical-cryptography-homework-5-ssh/diff.png[diff with no output]
+
+No output means no differences. That trick of running one command remotely and piping it into a local one is something I'll definitely use again.
+
+== sftp
+
+Last was `sftp`, which (despite the name) has nothing to do with regular FTP. It's an interactive file transfer session that runs over SSH:
+
+[source]
+----
+❯ sftp -i hw-5 arthurtaft@sshtest.drsagers.org
+Connected to sshtest.drsagers.org.
+sftp> ls
+arthurtaft.txt
+sftp> put monty-python.txt
+Uploading monty-python.txt to /home/arthurtaft/monty-python.txt
+monty-python.txt                              100% 2169    48.3KB/s   00:00
+sftp> ls
+arthurtaft.txt     monty-python.txt
+sftp> exit
+----
+
+`ls`, `cd`, `put`, and `get` work on the remote side, and `lls` and `lcd` are the local versions. Every one of these tools (the shell, the tunnel, `scp`, and `sftp`) used the same key and the same agent, which is a big part of why SSH is so handy.

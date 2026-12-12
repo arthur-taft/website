@@ -1,0 +1,80 @@
+= Sysadmin 1 Lab 2: Configuring Windows Server 2025
+:date: 2026-09-14
+:summary: Initial server configuration with Server Manager on Desktop Experience and sconfig on Server Core
+:series: Sysadmin 1
+:tags: windows, networking
+
+With both servers installed from link:/blog/post/sysadmin-1-lab-1-installing-windows-server/[Lab 1], the second lab is all about the initial configuration you'd do on any new server: name, remote access, IP address, updates, and time. The interesting part is doing the same set of tasks twice, once through Server Manager on Desktop Experience and once through `sconfig` on Server Core.
+
+== Desktop Experience with Server Manager
+
+=== Renaming the server
+
+Everything starts from the *Local Server* page in Server Manager, where each property is a clickable link. Clicking the computer name opens System Properties, and from there I renamed the server to `WinSrvataft-DC1` and rebooted.
+
+.renaming the desktop experience server
+image::/blog/posts/media/sysadmin-1-lab-2-configuring-windows-server/rename-desktop.png[renaming the desktop experience server]
+
+=== Remote Desktop
+
+Next was turning on Remote Desktop and allowing my local `ataft` account to connect. Since there's no domain yet, the user picker only has local accounts to choose from.
+
+.my account added to remote desktop users
+image::/blog/posts/media/sysadmin-1-lab-2-configuring-windows-server/remote-desktop-users.png[my account added to remote desktop users]
+
+=== Static IP
+
+Servers that provide services to the network need an address that doesn't move, so the lab has you set a static IPv4 address. I used `192.168.0.100/24`, and pointed the gateway and DNS at the same address for now, since this box is going to end up being the DHCP and DNS server later on anyway.
+
+.static ipv4 configuration
+image::/blog/posts/media/sysadmin-1-lab-2-configuring-windows-server/static-ip.png[static ipv4 configuration]
+
+=== Updates, IE ESC, and time zone
+
+The rest of the Desktop Experience section was quick. Windows Update reported that the server was already up to date.
+
+.windows update
+image::/blog/posts/media/sysadmin-1-lab-2-configuring-windows-server/windows-update.png[windows update]
+
+I also turned off Internet Explorer Enhanced Security Configuration for both Administrators and Users. IE itself is gone, but the setting still exists and can still get in the way. In production you'd want to think twice about this one, but in an isolated lab it just saves some annoyance.
+
+.ie enhanced security configuration turned off
+image::/blog/posts/media/sysadmin-1-lab-2-configuring-windows-server/ie-esc-off.png[ie enhanced security configuration turned off]
+
+And finally, setting the time zone to Mountain Time.
+
+.time zone set to mountain time
+image::/blog/posts/media/sysadmin-1-lab-2-configuring-windows-server/time-zone.png[time zone set to mountain time]
+
+The lab also walks through activation, but we don't have product keys for the class, so that part was read-only.
+
+== Server Core with sconfig
+
+`sconfig` is a numbered text menu that covers most of the same settings. Option 2 renames the server. I set it to `WinSrvataft-Core`, but after the reboot `sconfig` showed the name as `WINSRVATAFT-COR`. That's the NetBIOS name, which is capped at 15 characters, so the last letter gets chopped off. It's a good reminder to keep server names short.
+
+.server core after renaming
+image::/blog/posts/media/sysadmin-1-lab-2-configuring-windows-server/core-renamed.png[server core after renaming]
+
+Option 7 enables Remote Desktop. I chose the "more secure clients" mode, which requires Network Level Authentication.
+
+.remote desktop enabled for more secure clients
+image::/blog/posts/media/sysadmin-1-lab-2-configuring-windows-server/core-rdp-enabled.png[remote desktop enabled for more secure clients]
+
+Option 8 is network settings, where I gave the Core server `192.168.0.101/24` with itself as the DNS server. You can also see the Red Hat VirtIO adapter here, since my VMs use VirtIO devices rather than VirtualBox's emulated hardware.
+
+.server core network adapter settings
+image::/blog/posts/media/sysadmin-1-lab-2-configuring-windows-server/core-network.png[server core network adapter settings]
+
+Option 5 changes the update setting. It was already on Automatic.
+
+.server core update setting
+image::/blog/posts/media/sysadmin-1-lab-2-configuring-windows-server/core-updates.png[server core update setting]
+
+Option 9 opens the date and time dialog, which is one of the few GUI windows that Server Core still pops up.
+
+.date and time on server core
+image::/blog/posts/media/sysadmin-1-lab-2-configuring-windows-server/core-date-time.png[date and time on server core]
+
+== Takeaways
+
+Both tools get you to the same place. Server Manager is easier to explore if you don't already know where a setting lives. `sconfig` is faster once you know the numbers, and it has a lot more settings in one place. Server Core also has a much smaller footprint and less to patch, which is a big deal for real infrastructure servers.

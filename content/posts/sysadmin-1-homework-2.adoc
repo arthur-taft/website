@@ -1,0 +1,64 @@
+= Sysadmin 1 Homework 2: Storage, Hyper-V, Printing, and WSUS
+:date: 2026-11-19
+:summary: Notes on Windows file and storage services, Hyper-V, print servers, and WSUS from my second Sysadmin 1 homework
+:series: Sysadmin 1
+:tags: windows, storage
+
+Homework 2 was written-only, with no VMs or screenshots. It covered the middle stretch of the course: file and storage services, Hyper-V, print servers, and Windows Server Update Services (WSUS). Since there's nothing to show, this post is more of a set of notes on the concepts I had to explain, written up the way I'd want to find them later.
+
+== File permissions
+
+*Share and NTFS permissions combine.* When you access a folder over the network, Windows checks both the share permissions and the NTFS permissions, and the effective access is whichever is more restrictive. If a group has Modify in NTFS but only Read on the share, they can only read over the network. If they log on locally at the server, only NTFS applies, so they'd have Modify. A common approach is to keep the share permissions broad and do the fine-grained control in NTFS.
+
+*Inheritance.* Permissions on a parent folder flow down to subfolders by default. If a department folder gives all staff Read, a new confidential finance subfolder will too. The clean fix is to disable inheritance on just that subfolder (converting the inherited entries to explicit ones), remove the all-staff entry, and grant access to a Finance group. An explicit Deny for staff is a trap, since the finance people are probably staff too, and Deny would lock them out as well.
+
+== Storage features
+
+* *FSRM quotas* limit how much space a folder can use. Hard quotas block writes at the limit, and soft quotas only warn or report.
+* *FSRM file screens* block (active) or just log (passive) certain file types by extension, like keeping `.mp4` files off a business share.
+* *RAID-5* stripes data and parity across three or more disks, so the volume survives losing any one disk. RAID-0 striping has no redundancy at all: lose one disk and you lose the whole volume, and adding disks only makes that more likely.
+* *Storage Spaces* pools physical drives together and carves virtual disks out of the pool with simple, mirror, or parity layouts, with no hardware RAID controller needed.
+* *Data Deduplication* stores each unique chunk of data once and replaces duplicates with references, which works well for shares full of similar files, install media, or VHD libraries.
+* *DFS Namespaces* give users one consistent path (like `+\\company.local\Shares\Sales+`) no matter which server actually holds the data. *DFS Replication* keeps folders in sync between servers, sending only the changed parts of files. They're often used together.
+
+== Hyper-V
+
+Hyper-V is a Type 1 hypervisor, meaning it runs directly on the hardware. The host OS runs in a parent partition, and each VM runs in its own isolated child partition, so one VM can't read another's memory or take it down if it crashes. The main reasons to consolidate onto it are lower hardware, power, and cooling costs, and the flexibility of being able to checkpoint, move, and template VMs.
+
+Virtual switches come in three types:
+
+[cols="1,2"]
+|===
+|Switch |Who can talk
+
+|External |VMs, the host, and the physical network
+|Internal |VMs and the host, but not the physical network
+|Private |Only the VMs on that switch. Not even the host.
+|===
+
+A few other notes:
+
+* *Generation 2* VMs use UEFI and support Secure Boot. Generation 1 is legacy BIOS only.
+* *VHDX* supports disks up to 64TB (vs. 2TB for VHD) and logs metadata updates, which protects it from corruption during a power loss.
+* *Nested virtualization* runs Hyper-V inside a VM, which is great for labs where you don't have spare hardware.
+* *Checkpoints* save a VM's state so you can roll back after a bad change, but they aren't backups.
+
+== Print servers
+
+This section built on link:/blog/post/sysadmin-1-lab-6-print-server/[Lab 6]. The print server hosts the shared queue, hands out drivers, and enforces permissions. The Print Spooler service is what actually receives, queues, and processes each job. The NUL port printer in the lab "prints" successfully, because the spooler does its job, but the output gets thrown away.
+
+For permissions, regular users get *Print*, managers get *Print* and *Manage Documents*, and almost nobody gets *Manage Printers*, since that's full control over the printer and its permissions. All of it should be assigned through groups.
+
+*Priority vs. pooling*: priority is multiple queues feeding one printer, so some jobs go first. Pooling is one queue feeding multiple printers, so the work gets spread out. Neither one makes the hardware any faster. A real pool needs printers that use the same driver and sit near each other, since users won't know which printer their job came out of.
+
+== WSUS
+
+WSUS exists so that updates are downloaded once and approved centrally, instead of every machine pulling whatever Microsoft releases. The two big features are approving updates per computer group and reporting on which machines have installed what.
+
+The sensible rollout is two stages: approve a new update for a *Pilot* group first, watch the reports and make sure nothing breaks, then approve it for *Production*. Approving untested updates for everyone at once means one bad update can take down every machine at the same time.
+
+When clients aren't getting updates, the Group Policy settings to check are "Specify intranet Microsoft update service location" (which points clients at the WSUS server) and "Configure Automatic Updates". In the WSUS console, check whether the clients show up at all, which group they're in, and whether the updates are actually approved for that group.
+
+== Putting it together
+
+The last question combined Hyper-V and WSUS: a VM can reach other VMs but not the WSUS server on the physical network. It's on a Private switch, which by design can't leave the host. The fix is moving it to an External switch, then checking that it gets a valid IP config and can reach the WSUS server, and that it shows up in the WSUS console reporting in.

@@ -1,0 +1,117 @@
+= AWS Cloud Security Foundations Lab 6.1: Monitoring and Alerting with CloudTrail and CloudWatch
+:date: 2026-12-10
+:summary: Using CloudTrail, EventBridge, SNS, and CloudWatch metric filters and alarms to get email alerts for security group changes and failed console logins
+:series: AWS Cloud Security Foundations
+:tags: aws, monitoring
+
+Lab 6.1 is the last of the Cloud Security Foundations labs I did, and it ties a lot of the earlier ones together. The goal is to get notified about security-relevant activity in an AWS account: specifically, someone opening up a security group, and someone repeatedly failing to log in to the console.
+
+Same as the rest of the AWS posts: no screenshots, just notes.
+
+== The pieces
+
+[cols="1,2"]
+|===
+|Service |What it does here
+
+|CloudTrail |Records the API calls made in the account
+|CloudWatch Logs |Stores the CloudTrail logs so they can be searched and filtered
+|SNS |Sends email notifications
+|EventBridge |Matches specific CloudTrail events and sends them to SNS
+|CloudWatch metrics and alarms |Count matching log events and alert past a threshold
+|===
+
+== CloudTrail and the trail
+
+CloudTrail's *Event history* is on by default and keeps the last 90 days of management events for a Region. Filtering by event source `cloudformation.amazonaws.com` showed the `CreateStack` event from when the lab environment was built, along with the `userIdentity` that made the call, the `eventTime`, and the `awsRegion`.
+
+To keep logs past 90 days, or to do anything with them, you need a *trail*. The lab walks through creating one called `MyLabCloudTrail` that writes to a new S3 bucket and sends events to CloudWatch Logs, logging read and write management events. The lab account doesn't actually have permission to finish creating it, so you cancel at the end and use the pre-built `LabCloudTrail` instead, which has the same settings and sends events to a log group called `CloudTrailLogGroup`.
+
+== SNS
+
+Next, I created a standard SNS topic called `MySNSTopic` and an *Email* subscription to it with my email address. SNS sends a confirmation email first, and the subscription doesn't receive anything until you click the link in it. That confirmation step is what stops someone from subscribing other people's addresses to a topic and spamming them.
+
+== Alerting on security group changes with EventBridge
+
+The first alert uses an EventBridge rule, `MonitorSecurityGroups`, on the default event bus, with this event pattern:
+
+[source,json]
+----
+{
+  "source": ["aws.ec2"],
+  "detail-type": ["AWS API Call via CloudTrail"],
+  "detail": {
+    "eventSource": ["ec2.amazonaws.com"],
+    "eventName": [
+      "AuthorizeSecurityGroupIngress",
+      "ModifyNetworkInterfaceAttribute"
+    ]
+  }
+}
+----
+
+`AuthorizeSecurityGroupIngress` is the API call for adding an inbound rule to a security group, and `ModifyNetworkInterfaceAttribute` covers changing which security groups are attached to an instance. Events of type `AWS API Call via CloudTrail` only show up in EventBridge when there's a trail logging them, which is why the trail comes first.
+
+The rule's target is `MySNSTopic`, with an *input transformer* so the email is readable instead of a wall of JSON. The input path pulls out a few fields:
+
+[source,json]
+----
+{"name":"$.detail.requestParameters.groupId","source":"$.detail.eventName","time":"$.time","value":"$.detail"}
+----
+
+and the template drops them into a sentence:
+
+[source]
+----
+"The <source> API call was made against the <name> security group on <time> with the following details:" " <value> "
+----
+
+To test it, I added an inbound SSH rule from `0.0.0.0/0` to `LabSecurityGroup`, the group attached to the lab's `LabInstance`. A minute or so later, the `AuthorizeSecurityGroupIngress` event showed up in CloudTrail (with `fromPort` and `toPort` of 22), and an email from AWS Notifications arrived saying exactly which API call was made against which security group. SSH open to the whole internet is exactly the kind of change you'd want to know about immediately.
+
+== Alerting on failed logins with a CloudWatch alarm
+
+The second alert takes a different route. Instead of reacting to each event, it counts events and alarms past a threshold.
+
+First, a *metric filter* on `CloudTrailLogGroup`:
+
+[source]
+----
+{ ($.eventName = ConsoleLogin) && ($.errorMessage = "Failed authentication") }
+----
+
+[cols="1,1"]
+|===
+|Setting |Value
+
+|Filter name |`ConsoleLoginErrors`
+|Metric namespace |`CloudTrailMetrics`
+|Metric name |`ConsoleLoginFailureCount`
+|Metric value |`1`
+|===
+
+Every log event matching the pattern adds 1 to the metric. Then an alarm called `FailedLogins` on that metric goes off when the sum is *greater than or equal to 3* within 5 minutes, and notifies `MySNSTopic`.
+
+To test it, I grabbed the console sign-in link for a lab user called `test` and deliberately tried to sign in with a wrong password several times. After logging back in to the lab account (the failed attempts clear your existing console session), `ConsoleLoginFailureCount` showed up under the `CloudTrailMetrics` custom namespace, the `FailedLogins` alarm went to *In alarm*, and the alert email arrived.
+
+This is basically brute-force detection for the AWS console: one failed login is someone mistyping a password, but a burst of them is worth looking at.
+
+== Querying with Logs Insights
+
+The last task uses *CloudWatch Logs Insights* to query `CloudTrailLogGroup` directly:
+
+[source]
+----
+filter eventSource="signin.amazonaws.com" and eventName="ConsoleLogin" and responseElements.ConsoleLogin="Failure"
+| stats count(*) as Total_Count by sourceIPAddress as Source_IP, errorMessage as Reason, awsRegion as AWS_Region, userIdentity.arn as IAM_Arn
+----
+
+This groups the failed console logins by source IP, reason, Region, and user, with a count for each. When an alarm goes off, this is the follow-up question: *who* was failing to log in, and from *where*.
+
+== Takeaways
+
+The lab ended up showing two different patterns for alerting on CloudTrail data:
+
+* *EventBridge* for "tell me every time this specific thing happens", like a security group being opened.
+* *Metric filters and alarms* for "tell me when this happens too often", like failed logins.
+
+Both depend on CloudTrail actually logging the activity, which is why turning on a trail is one of the first things you should do in any AWS account. It also connects back to the KMS lab, where CloudTrail was how I could see every time the key was used (or refused to be used).

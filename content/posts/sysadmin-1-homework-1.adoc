@@ -1,0 +1,70 @@
+= Sysadmin 1 Homework 1: Putting the First Five Labs Together
+:date: 2026-10-11
+:summary: A less guided review of Windows Server basics, Active Directory, Group Policy, DHCP, and DNS
+:series: Sysadmin 1
+:series-order: 1
+:tags: windows, active-directory, dns, networking
+
+The first homework for Sysadmin 1 was a checkpoint after the first five labs. Unlike the labs, it isn't a click-by-click guide. It gives you a requirement and expects you to figure out which tool to use. It was a mix of short written answers, troubleshooting scenarios, and a few hands-on tasks in the existing `rtsnetworking.local` environment. Rather than posting the answers, I'll go over what it covered and how I approached it.
+
+== Server basics
+
+The first section looked back at link:/blog/post/sysadmin-1-lab-1-installing-windows-server/[Lab 1] and link:/blog/post/sysadmin-1-lab-2-configuring-windows-server/[Lab 2]. The big difference between the two editions is that Desktop Experience is managed through Server Manager and the usual GUI tools, while Server Core is managed through `sconfig` and the command line. Most of the same settings (hostname, Remote Desktop, network settings) are available either way.
+
+It also asked why infrastructure servers need static addresses. If the DC's IP changed, every client that points at it for DNS would lose track of it, and with it, the domain.
+
+== Troubleshooting networks
+
+The troubleshooting scenarios were the most practical part, since they're closer to what you'd actually see on the job:
+
+* *A client with a `169.254.x.x` address*: the client sent a DHCP Discover and never got an Offer back. I'd check that it's on the same broadcast domain as the DHCP server, that it can reach the server at all, and that the scope is active and authorized.
+* *A client that can ping the DC by IP but not by name*: that points at DNS. I'd check which DNS server the client is actually using, and whether the DNS service on the DC is running.
+* *Two VMs that stopped talking after being moved*: check that the virtual network exists and both VMs are attached to it, and that their IP addresses didn't change in the move, before touching any server roles.
+
+The common thread is to start with the simple stuff (is it plugged in, does it have the right address, can it resolve names) before changing anything big.
+
+== Active Directory and Group Policy
+
+The hands-on part started with creating a new `HW1` OU with two users, `hw1user1` and `hw1user2`, and a global security group, `HW1-Authorized`, with only `hw1user1` in it.
+
+.the hw1 ou, users, and group
+image::/blog/posts/media/sysadmin-1-homework-1/hw1-ou.png[the hw1 ou, users, and group]
+
+Then I created a new GPO, `HW1-Policy`, linked it to the `HW1` OU, and set up the same desktop wallpaper policy from link:/blog/post/sysadmin-1-lab-3-active-directory/[Lab 3]. After a `gpupdate /force` as `hw1user1`, `gpresult /r` showed it as applied:
+
+.hw1-policy applied to hw1user1
+image::/blog/posts/media/sysadmin-1-homework-1/gpresult.png[hw1-policy applied to hw1user1]
+
+== DHCP
+
+The DHCP questions were a mix of math and concepts. The scope from link:/blog/post/sysadmin-1-lab-4-dhcp/[Lab 4] runs from `.100` to `.199`, with `.100` - `.109` excluded, so the effective dynamic range is `.110` - `.199`. There was also DORA (Discover, Offer, Request, Acknowledge), and the difference between a reservation and a static IP: a reservation ties an address to the client's MAC address on the DHCP server, but the client is still a DHCP client. With a static IP, the address is set by hand on the client.
+
+For the hands-on part, I checked that the client was on its reservation, both from the client:
+
+.ipconfig /all on rts-client1
+image::/blog/posts/media/sysadmin-1-homework-1/ipconfig.png[ipconfig /all on rts-client1]
+
+and from the server:
+
+.the rts-client1 reservation on rts-dc1
+image::/blog/posts/media/sysadmin-1-homework-1/dhcp-reservation.png[the rts-client1 reservation on rts-dc1]
+
+== DNS
+
+The DNS section reviewed record types (A for name to IPv4, CNAME for an alias to another name, PTR for IP back to a name), the difference between forward and reverse lookup zones, and what `ipconfig /flushdns` does (it clears the client's local resolver cache). Then it was back to the lab environment to add an A record, `hw1server`, and a CNAME, `hw1www`, that points at it.
+
+.hw1server and hw1www records
+image::/blog/posts/media/sysadmin-1-homework-1/dns-records.png[hw1server and hw1www records]
+
+.forward and reverse lookups from the client
+image::/blog/posts/media/sysadmin-1-homework-1/nslookups.png[forward and reverse lookups from the client]
+
+== The final challenge
+
+The last question combined everything: the client has a valid DHCP address and can ping the DC by IP, but can't resolve `RTS-DC1.rtsnetworking.local`. My approach was three steps, starting with the least disruptive:
+
+. Confirm the client actually received `192.168.1.250` as its DNS server from DHCP.
+. Flush the client's DNS cache to rule out a stale entry.
+. Make sure the DNS service on the DC is running.
+
+Overall, this homework was a good test of whether the labs actually stuck, since there was no step-by-step guide to follow.

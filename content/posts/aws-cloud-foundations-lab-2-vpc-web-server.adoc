@@ -1,0 +1,88 @@
+= AWS Cloud Foundations Lab 2: Building a VPC and Launching a Web Server
+:date: 2026-09-25
+:summary: Building a two-AZ VPC with public and private subnets, a NAT gateway, and a security group, then launching a web server into it
+:series: AWS Cloud Foundations
+:tags: aws, networking, web
+
+This semester I also took CYBR 3900 (Virtualization and Cloud Security), which used labs from AWS Academy Cloud Foundations and Cloud Security Foundations, so I'm going to write those up too. This first one is Lab 2 from Cloud Foundations, where you build a VPC from scratch and launch a web server into it.
+
+Quick disclaimer: I didn't take any screenshots during the AWS labs (the lab environments get torn down when the session ends), so these posts are notes and explanations rather than a screenshot walkthrough.
+
+== The plan
+
+By the end of the lab, the VPC looks like this:
+
+[cols="1,1,1"]
+|===
+|Subnet |CIDR |Route for `0.0.0.0/0`
+
+|Public Subnet 1 |`10.0.0.0/24` |Internet gateway
+|Private Subnet 1 |`10.0.1.0/24` |NAT gateway
+|Public Subnet 2 |`10.0.2.0/24` |Internet gateway
+|Private Subnet 2 |`10.0.3.0/24` |NAT gateway
+|===
+
+The VPC itself is `Lab VPC` with a `10.0.0.0/16` CIDR block, and the 1 and 2 subnets live in two different Availability Zones.
+
+== Creating the VPC
+
+The first part uses the VPC console's "VPC and more" wizard, which builds a lot in one go:
+
+* `Lab VPC` with the `10.0.0.0/16` range
+* one public and one private subnet in a single Availability Zone
+* an internet gateway attached to the VPC
+* a NAT gateway in the public subnet
+* a public route table and a private route table
+
+The thing that makes a subnet "public" or "private" in AWS isn't a setting on the subnet. It's purely its route table. The public route table sends `0.0.0.0/0` to the internet gateway, so instances there can talk to the internet directly (if they also have a public IP). The private route table sends `0.0.0.0/0` to the NAT gateway instead, which lets instances reach out to the internet for things like updates, but doesn't let anything on the internet start a connection to them.
+
+== Adding a second Availability Zone
+
+The wizard only gave me one AZ, so the next step was adding `Public Subnet 2` (`10.0.2.0/24`) and `Private Subnet 2` (`10.0.3.0/24`) by hand, in a second AZ. A new subnet automatically uses the VPC's main route table, so creating it isn't enough. I had to go into the route tables and explicitly associate Public Subnet 2 with the public route table and Private Subnet 2 with the private route table.
+
+Having subnets in two AZs is what makes high availability possible later. If one data center has a bad day, resources in the other AZ keep running. Lab 5 builds on this, since an RDS database needs subnets in at least two AZs.
+
+== The security group
+
+Next was `Web Security Group`, with the description "Enable HTTP access" and a single inbound rule:
+
+[cols="1,1,1"]
+|===
+|Type |Port |Source
+
+|HTTP |80 |`0.0.0.0/0` (Anywhere-IPv4)
+|===
+
+Security groups act like a firewall attached to the instance. Anything not explicitly allowed inbound is dropped, and they're stateful, so return traffic for a connection the instance made is allowed back in without needing its own rule.
+
+== Launching the web server
+
+Finally, I launched an EC2 instance named `Web Server 1`:
+
+* Amazon Linux AMI, `t3.micro`
+* `Lab VPC`, `Public Subnet 2`
+* auto-assign public IP enabled
+* `Web Security Group` attached
+
+The interesting part is the user data, which is a script that runs once on first boot. It installs a web server and PHP, then pulls down the lab's sample app. It was roughly:
+
+[source,bash]
+----
+#!/bin/bash
+# install the web server and PHP
+yum install -y httpd mysql php
+# download the lab's sample PHP app and unzip it into the web root
+wget <lab-app-zip-url>
+unzip lab-app.zip -d /var/www/html/
+# start Apache now and on every boot
+chkconfig httpd on
+service httpd start
+----
+
+After a couple of minutes for the instance to boot and run the script, pasting the instance's public DNS name into a browser loaded the app, which shows details about the instance it's running on.
+
+One thing worth knowing if you're doing this lab on a newer Amazon Linux 2023 AMI: `yum` still works (it's an alias for `dnf`), but there's no `mysql` package with that name anymore. Since everything is on one `yum install` line, the whole install fails and Apache never gets installed. The fix is to install `httpd` and `php` on their own.
+
+== Takeaways
+
+The big idea of this lab is that a VPC is just a private network you define yourself: an address range, subnets carved out of it, and route tables that decide which subnets can see the internet. Everything else in the AWS labs (EC2, RDS, the security groups in the Cloud Security labs) gets dropped into a network laid out like this one, so it was a good one to understand properly.

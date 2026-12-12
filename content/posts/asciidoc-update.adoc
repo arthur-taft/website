@@ -1,6 +1,7 @@
 = Asciidoc Update
 :date: 2026-09-05
 :summary: Update on how I moved to rendered asciidoc for the website
+:tags: meta, web
 
 After wearing the statically typed, personally involved, html website badge for almost a year, I figured it was time to move off of my high horse and actually move to using a system that allowed me to update my website in minutes -- not hours. I was getting frustrated with how long it would take to update things, and would leave stale pages up, since I didn't want to update them.
 
