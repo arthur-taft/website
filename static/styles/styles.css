@@ -853,3 +853,178 @@ html {
 #container #article-content {
     align-self: stretch;
 }
+
+/* links inside posts get a faint dotted underline so they stand out in
+   paragraphs, and the same hover highlight as nav and footer links (the
+   underline hides while highlighted); keyboard focus shows it too. the
+   padding/negative margin pair gives the box a little room without nudging
+   the surrounding words */
+#article-content a {
+    padding: 0 0.15rem;
+    margin: 0 -0.15rem;
+    text-decoration: underline dotted;
+    text-decoration-color: var(--surface-2);
+    text-underline-offset: 0.2em;
+}
+
+#article-content a:hover,
+#article-content a:focus-visible {
+    background-color: var(--surface-1);
+    text-decoration-color: transparent;
+    outline: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * Home page: whoami terminal, recent posts, elsewhere links
+ * ------------------------------------------------------------------------- */
+
+#container #home {
+    align-self: stretch;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0 1%;
+}
+
+@media (min-width:900px) {
+    #container #home {
+        margin: 0 25%;
+    }
+}
+
+#home p {
+    color: var(--subtext-1);
+    line-height: 1.6;
+    overflow-wrap: break-word;
+}
+
+#home .home-heading {
+    color: var(--lavender);
+    font-size: 1.15rem;
+    margin: 2rem 0 0.75rem;
+}
+
+#home a:hover,
+#home a:focus-visible {
+    background-color: var(--surface-1);
+    outline: none;
+}
+
+/* terminal: [.cmd] paragraphs get the prompt, the rest are output */
+#home .term {
+    margin-top: 0.5rem;
+    padding: 1rem 1.25rem;
+    background-color: var(--mantle);
+    border-left: 2px solid var(--green);
+}
+
+#home .term p {
+    margin-bottom: 0.9rem;
+}
+
+#home .term p.cmd {
+    color: var(--text);
+    margin-bottom: 0.2rem;
+}
+
+#home .term p.cmd::before {
+    content: "arthur@arthurtaft.net:~$ ";
+    color: var(--green);
+}
+
+/* the live prompt added by /scripts/home.js */
+#home .term .live p {
+    margin-bottom: 0.2rem;
+}
+
+#home .term .live .out {
+    white-space: pre-wrap;
+    overflow-x: auto;
+}
+
+#home .term .live p.cmd.cursor {
+    margin-bottom: 0;
+}
+
+#home .term .cursor::after {
+    content: "";
+    display: inline-block;
+    width: 0.6em;
+    height: 1.1em;
+    margin-left: 0.1em;
+    vertical-align: text-bottom;
+    background-color: var(--green);
+    animation: term-blink 1.1s step-start infinite;
+}
+
+/* solid cursor while typing, like a real one */
+#home .term .cursor.typing::after {
+    animation: none;
+}
+
+@keyframes term-blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #home .term .cursor::after {
+        animation: none;
+    }
+}
+
+#home .term .term-link {
+    display: inline-block;
+    font-size: 0.85rem;
+    margin-bottom: 0.9rem;
+}
+
+#home .term a.term-link:link,
+#home .term a.term-link:visited {
+    color: var(--overlay-1);
+}
+
+/* recent posts: date + title rows, same look as the blog's series rows */
+#home .home-posts {
+    list-style-type: none;
+}
+
+#home .home-post {
+    display: flex;
+    gap: 1rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px dashed var(--surface-1);
+}
+
+#home .home-post-date {
+    flex: none;
+    color: var(--sapphire);
+    font-size: 0.85rem;
+    padding-top: 0.1rem;
+}
+
+#home .home-post-title {
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+#home .home-more {
+    margin-top: 0.75rem;
+    font-size: 0.9rem;
+}
+
+@media (max-width:600px) {
+    #container #home {
+        margin: 0;
+    }
+
+    #home .term {
+        padding: 0.75rem 0.9rem;
+        font-size: 0.85rem;
+    }
+
+    #home .home-post {
+        flex-direction: column;
+        gap: 0.1rem;
+    }
+}

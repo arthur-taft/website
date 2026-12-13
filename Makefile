@@ -92,7 +92,7 @@ setup:
 	bundle install
 
 .PHONY: build
-build: $(INDEX) $(PAGES) $(POSTS) $(RAW) $(COPIED) $(JSON) $(SITE)/resume/index.html
+build: $(INDEX) $(PAGES) $(POSTS) $(RAW) $(COPIED) $(JSON) $(SITE)/terminal.txt $(SITE)/resume/index.html
 
 .PHONY: writeups
 writeups: $(W_INDEX) $(W_POSTS) $(W_COPIED) $(W_JSON)
@@ -114,10 +114,17 @@ $(SITE)/resume/index.html: $(RESUME_SRC) $(TPL)
 		-a heading-offset=1 -a content-id=resume-body \
 		-a extra-styles=/styles/resume-styles.css -o $@ $<
 
-# homepage lives at the root, not /index/
-$(INDEX): $(CONTENT)/index.adoc $(TPL)
+# homepage lives at the root, not /index/. recent_posts::[] in it is an
+# extension that reads posts.json; the commands its terminal types out are
+# copied to /terminal.txt for /scripts/home.js
+$(INDEX): $(CONTENT)/index.adoc $(TPL) $(JSON) tools/recent-posts.rb
 	@mkdir -p $(@D)
-	$(ASCIIDOCTOR) $(ADOC_FLAGS) -a page-path=/ -o $@ $<
+	$(ASCIIDOCTOR) $(ADOC_FLAGS) -r ./tools/recent-posts.rb \
+		-a recent-posts-json=$(JSON) -a page-path=/ -o $@ $<
+
+$(SITE)/terminal.txt: $(CONTENT)/terminal.txt
+	@mkdir -p $(@D)
+	cp $< $@
 
 # blog posts -> /blog/post/<slug>/index.html
 # posts read posts.json for their series previous/next links

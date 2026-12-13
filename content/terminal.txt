@@ -1,0 +1,29 @@
+// commands typed out, one after another, by the terminal on the home page.
+//
+// each command is a block, and blocks are separated by a blank line:
+//
+//   $ the command
+//   any number of output lines
+//   -> https://link/to/the/post optional link text
+//
+// the "->" line is optional. lines starting with // are comments.
+
+$ Get-PrintJob -PrinterName "RTS-Office"
+Id  ComputerName    PrinterName     DocumentName         SubmittedTime        JobStatus
+--  ------------    -----------     ------------         -------------        ---------
+3                   RTS-Office      *CYBR2650 Lab 6 -... 12/3/2026 5:28:16 AM Normal
+-> https://writeups.arthurtaft.net/post/sysadmin-1-lab-6-print-server/ print server
+
+$ echo '16 * l(94)/l(2)' | bc -l
+104.87342162684219795563
+-> https://writeups.arthurtaft.net/post/practical-cryptography-homework-1-password-entropy/ password entropy
+
+$ Install-WindowsFeature -Name AD-Domain-Services -IncludeManagementTools
+Success Restart Needed Exit Code      Feature Result
+------- -------------- ---------      --------------
+True    No             Success        {Active Directory Domain Services, ...}
+-> https://writeups.arthurtaft.net/post/sysadmin-1-lab-3-active-directory/ building an AD domain
+
+$ echo 'obase=2; ibase=16; 5AD8' | bc
+101101011011000
+-> https://writeups.arthurtaft.net/post/data-communications-networking-labs-6-7-binary-arp-nmap/ binary, ARP, and nmap

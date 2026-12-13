@@ -1,6 +1,36 @@
 = Home
 :browser-title: home
 :page-path: /
-:description: My personal website!
+:description: Arthur Taft, cybersecurity student at SUU, looking to become a systems administrator or cybersecurity blue teamer
+:showtitle!:
+:content-id: home
+:content-class: home
+:paragraph-role:
+:h3-role: home-heading
+:page-script: /scripts/home.js
 
-[Placeholder]
+// the terminal block: a [.cmd] paragraph is drawn with the shell prompt in
+// front of it, plain paragraphs are its output. /scripts/home.js adds a last
+// prompt that types out the commands in content/terminal.txt
+[.term]
+--
+[.cmd]
+whoami
+
+arthur taft. cybersecurity student @ SUU, IT help desk specialist, cyber club president
+
+[.cmd]
+cat now.txt
+
+finishing fall 2026: windows server admin, cryptography, cloud security +
+homelab: FreeBSD + Sylve
+--
+
+== recent posts
+
+recent_posts::5[]
+
+== elsewhere
+
+link:https://writeups.arthurtaft.net/[writeups] · class labs and homework +
+link:https://github.com/arthur-taft[github] · link:https://linkedin.com/in/arthur-taft[linkedin]
